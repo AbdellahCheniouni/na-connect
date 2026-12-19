@@ -1,0 +1,29 @@
+# NA Connect private server (RustDesk open-source server: hbbs + hbbr).
+# Run on any Linux VPS or home server with Docker:   docker compose up -d
+# Then read your public key:                          cat data/id_ed25519.pub
+# Put the server address + that key into NA Connect (Settings > Network), or bake
+# them into the build with the workflow inputs "server_host" / "server_key".
+#
+# Ports to open in the firewall:
+#   21115/tcp  21116/tcp  21116/udp  21117/tcp   (required)
+#   21118/tcp  21119/tcp                          (only for the web client)
+services:
+  hbbs:
+    container_name: hbbs
+    image: rustdesk/rustdesk-server:latest
+    command: hbbs
+    volumes:
+      - ./data:/root
+    network_mode: host
+    depends_on:
+      - hbbr
+    restart: unless-stopped
+
+  hbbr:
+    container_name: hbbr
+    image: rustdesk/rustdesk-server:latest
+    command: hbbr
+    volumes:
+      - ./data:/root
+    network_mode: host
+    restart: unless-stopped
