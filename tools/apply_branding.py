@@ -13,6 +13,7 @@ import sys
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 APP_NAME = "NA-Connect"  # letters, digits, "-" and "_" only (RustDesk installer rule)
 DISPLAY = "NA Connect"
+DESIGNER = "Anderson"  # shown in file properties; the UI uses kNaDesigner in flutter/lib/consts.dart
 ACCENT = "0F766E"  # teal 700: white text on it passes WCAG AA
 
 EDITS = [
@@ -39,7 +40,7 @@ EDITS = [
     (
         "flutter/windows/runner/Runner.rc",
         'VALUE "LegalCopyright", "Copyright © 2026 Purslane Tech Pte. Ltd. All rights reserved." "\\0"',
-        f'VALUE "LegalCopyright", "{DISPLAY}. Based on RustDesk (AGPL-3.0)." "\\0"',
+        f'VALUE "LegalCopyright", "Designed by {DESIGNER}. Based on RustDesk (AGPL-3.0)." "\\0"',
         1,
     ),
     (
@@ -52,7 +53,7 @@ EDITS = [
     (
         "Cargo.toml",
         'LegalCopyright = "Copyright © 2026 Purslane Tech Pte. Ltd. All rights reserved."',
-        f'LegalCopyright = "{DISPLAY}. Based on RustDesk (AGPL-3.0)."',
+        f'LegalCopyright = "Designed by {DESIGNER}. Based on RustDesk (AGPL-3.0)."',
         1,
     ),
     ("Cargo.toml", 'ProductName = "RustDesk"', f'ProductName = "{DISPLAY}"', 1),

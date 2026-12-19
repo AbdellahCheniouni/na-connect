@@ -245,8 +245,84 @@ class ColorThemeExtension extends ThemeExtension<ColorThemeExtension> {
   }
 }
 
+/// A background tint offered in Settings > Theme. Each tint has a light and a dark
+/// variant, so text stays readable whichever theme mode is active.
+class NaTint {
+  const NaTint(this.key, this.label, this.lightScaffold, this.lightPanel,
+      this.darkScaffold, this.darkPanel);
+  final String key;
+  final String label;
+  final Color lightScaffold;
+  final Color lightPanel;
+  final Color darkScaffold;
+  final Color darkPanel;
+}
+
+const List<NaTint> kNaTints = [
+  NaTint('default', 'Default', Color(0xFFFFFFFF), Color(0xFFEFEFF2),
+      Color(0xFF18191E), Color(0xFF24252B)),
+  NaTint('teal', 'Teal', Color(0xFFF0FAF8), Color(0xFFDDF1EE),
+      Color(0xFF0F1F1E), Color(0xFF162B29)),
+  NaTint('blue', 'Blue', Color(0xFFF1F6FD), Color(0xFFDEE9F8),
+      Color(0xFF0F1A2B), Color(0xFF16243A)),
+  NaTint('green', 'Green', Color(0xFFF2F9F1), Color(0xFFE0F0DD),
+      Color(0xFF101D12), Color(0xFF182A1B)),
+  NaTint('purple', 'Purple', Color(0xFFF6F3FC), Color(0xFFE8E0F6),
+      Color(0xFF1A1428), Color(0xFF251C38)),
+  NaTint('sand', 'Sand', Color(0xFFFBF6EE), Color(0xFFF1E7D6),
+      Color(0xFF211A12), Color(0xFF30251A)),
+  NaTint('graphite', 'Graphite', Color(0xFFF4F4F5), Color(0xFFE4E4E7),
+      Color(0xFF111111), Color(0xFF1E1E1E)),
+];
+
+/// The UI locale follows the language chosen inside NA Connect, so Arabic also
+/// gets a right-to-left layout. Any other choice keeps following the system.
+Locale? naAppLocale() {
+  switch (bind.mainGetLocalOption(key: kCommConfKeyLang)) {
+    case 'ar':
+      return const Locale('ar');
+    case 'en':
+      return const Locale('en', 'US');
+    default:
+      return null;
+  }
+}
+
 class MyTheme {
   MyTheme._();
+
+  static NaTint? _currentTint() {
+    final k = bind.mainGetLocalOption(key: kNaBgTint);
+    for (final t in kNaTints) {
+      if (t.key == k && t.key != 'default') return t;
+    }
+    return null;
+  }
+
+  static ThemeData lightThemeTinted() {
+    final t = _currentTint();
+    if (t == null) return lightTheme;
+    return lightTheme.copyWith(
+      scaffoldBackgroundColor: t.lightScaffold,
+      dialogBackgroundColor: t.lightScaffold,
+      colorScheme: lightTheme.colorScheme.copyWith(background: t.lightPanel),
+    );
+  }
+
+  static ThemeData darkThemeTinted() {
+    final t = _currentTint();
+    if (t == null) return darkTheme;
+    return darkTheme.copyWith(
+      scaffoldBackgroundColor: t.darkScaffold,
+      dialogBackgroundColor: t.darkScaffold,
+      colorScheme: darkTheme.colorScheme.copyWith(background: t.darkPanel),
+    );
+  }
+
+  static Future<void> changeBgTint(String key) async {
+    await bind.mainSetLocalOption(key: kNaBgTint, value: key);
+    await reloadAllWindows();
+  }
 
   static const Color grayBg = Color(0xFFEFEFF2);
   static const Color accent = Color(0xFF0F766E);
@@ -258,7 +334,7 @@ class MyTheme {
   static const Color darkGray = Color.fromARGB(255, 148, 148, 148);
   static const Color cmIdColor = Color(0xFF21790B);
   static const Color dark = Colors.black87;
-  static const Color button = Color(0xFF2C8CFF);
+  static const Color button = Color(0xFF0F766E);
   static const Color hoverBorder = Color(0xFF999999);
 
   // ListTile
@@ -1321,7 +1397,7 @@ Color? _msgboxColor(String type) {
   if (type.contains("error") || type == "re-input-password") {
     return Color(0xFFE04F5F);
   }
-  return Color(0xFF2C8CFF);
+  return Color(0xFF0F766E);
 }
 
 Widget msgboxIcon(String type) {

@@ -361,9 +361,10 @@ void _runApp(
       navigatorKey: globalKey,
       debugShowCheckedModeBanner: false,
       title: title,
-      theme: MyTheme.lightTheme,
-      darkTheme: MyTheme.darkTheme,
+      theme: MyTheme.lightThemeTinted(),
+      darkTheme: MyTheme.darkThemeTinted(),
       themeMode: themeMode,
+      locale: naAppLocale(),
       home: home,
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
@@ -498,9 +499,10 @@ class _AppState extends State<App> with WidgetsBindingObserver {
           title: isWeb
               ? '${bind.mainGetAppNameSync()} Web Client V2 (Preview)'
               : bind.mainGetAppNameSync(),
-          theme: MyTheme.lightTheme,
-          darkTheme: MyTheme.darkTheme,
+          theme: MyTheme.lightThemeTinted(),
+          darkTheme: MyTheme.darkThemeTinted(),
           themeMode: MyTheme.currentThemeMode(),
+          locale: naAppLocale(),
           home: isDesktop
               ? const DesktopTabPage()
               : isWeb

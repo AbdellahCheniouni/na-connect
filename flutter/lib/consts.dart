@@ -405,6 +405,10 @@ const kInvalidValueStr = 'InvalidValueStr';
 const kCommConfKeyTheme = 'theme';
 const kCommConfKeyLang = 'lang';
 
+// NA Connect additions
+const kNaBgTint = 'na-bg-tint';
+const kNaDesigner = 'Anderson';
+
 const kMobilePageConstraints = BoxConstraints(maxWidth: 600);
 
 /// [kMouseControlDistance] indicates the distance that self-side move to get control of mouse.

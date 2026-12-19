@@ -490,7 +490,52 @@ class _GeneralState extends State<_General> {
           groupValue: current,
           label: 'Follow System',
           onChanged: isOptFixed ? null : onChanged),
+      naBackgroundColor(),
     ]);
+  }
+
+  /// NA Connect: background colour choices (each works in light and dark mode).
+  Widget naBackgroundColor() {
+    final stored = bind.mainGetLocalOption(key: kNaBgTint);
+    final selected = stored.isEmpty ? 'default' : stored;
+    final dark = MyTheme.currentThemeMode() == ThemeMode.dark;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(translate('Background color')).marginOnly(bottom: 8),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: kNaTints.map((t) {
+            final isSelected = t.key == selected;
+            return Tooltip(
+              message: translate(t.label),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(18),
+                onTap: () async {
+                  await MyTheme.changeBgTint(t.key);
+                  setState(() {});
+                },
+                child: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: dark ? t.darkPanel : t.lightPanel,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                        color: isSelected ? MyTheme.accent : Colors.grey,
+                        width: isSelected ? 3 : 1),
+                  ),
+                  child: isSelected
+                      ? Icon(Icons.check, size: 18, color: MyTheme.accent)
+                      : null,
+                ),
+              ),
+            );
+          }).toList(),
+        ),
+      ],
+    ).marginOnly(left: _kContentHMargin, top: 6, bottom: 6);
   }
 
   Widget service() {
@@ -2678,7 +2723,7 @@ class _AboutState extends State<_About> {
                     style: linkStyle,
                   ).marginSymmetric(vertical: 4.0)),
               Container(
-                decoration: const BoxDecoration(color: Color(0xFF2c8cff)),
+                decoration: const BoxDecoration(color: MyTheme.accent),
                 padding:
                     const EdgeInsets.symmetric(vertical: 24, horizontal: 8),
                 child: SelectionArea(
@@ -2688,6 +2733,13 @@ class _AboutState extends State<_About> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          Text(
+                            translate('designed-by-{$kNaDesigner}'),
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 15),
+                          ).marginOnly(bottom: 8),
                           Text(
                             'Copyright © ${DateTime.now().toString().substring(0, 4)} Purslane Tech Pte. Ltd.\n$license',
                             style: const TextStyle(color: Colors.white),

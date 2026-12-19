@@ -75,6 +75,95 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         block: _block, mask: true, use: canBeBlocked, child: child);
   }
 
+  /// NA Connect: designer credit + quick Arabic / English switch.
+  Widget buildNaBrandRow(BuildContext context) {
+    final lang = bind.mainGetLocalOption(key: kCommConfKeyLang);
+    final textColor = Theme.of(context).textTheme.bodySmall?.color;
+    Widget chip(String label, String code) {
+      final selected = lang == code;
+      return InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () async {
+          await bind.mainSetLocalOption(key: kCommConfKeyLang, value: code);
+          await reloadAllWindows();
+          bind.mainChangeLanguage(lang: code);
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+          decoration: BoxDecoration(
+            color: selected ? MyTheme.accent : Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+                fontSize: 12, color: selected ? Colors.white : textColor),
+          ),
+        ),
+      );
+    }
+
+    return Column(children: [
+      Text(
+        translate('designed-by-{$kNaDesigner}'),
+        style: TextStyle(fontSize: 10, color: textColor?.withOpacity(0.6)),
+      ),
+      Container(
+        margin: const EdgeInsets.only(top: 6),
+        decoration: BoxDecoration(
+          border: Border.all(color: MyTheme.border),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          chip('العربية', 'ar'),
+          chip('English', 'en'),
+        ]),
+      ),
+    ]).marginOnly(top: 4);
+  }
+
+  /// NA Connect: copy the ID and password as a ready-to-send invitation, or
+  /// hand it to WhatsApp. Nothing is sent until the user picks a contact there.
+  Widget buildNaInvite(BuildContext context) {
+    final model = gFFI.serverModel;
+    String invitation() {
+      final id = model.serverId.text.trim();
+      final password = model.serverPasswd.text.trim();
+      final lines = <String>[
+        translate('na-invite-title'),
+        '${translate('ID')}: $id',
+      ];
+      if (password.isNotEmpty) {
+        lines.add('${translate('Password')}: $password');
+      }
+      return lines.join('\n');
+    }
+
+    final style = TextStyle(
+        fontSize: 12, color: Theme.of(context).textTheme.bodySmall?.color);
+    return Wrap(
+      alignment: WrapAlignment.center,
+      children: [
+        TextButton.icon(
+          onPressed: () {
+            Clipboard.setData(ClipboardData(text: invitation()));
+            showToast(translate('Copied'));
+          },
+          icon: const Icon(Icons.copy, size: 16),
+          label: Text(translate('Copy invitation'), style: style),
+        ),
+        TextButton.icon(
+          onPressed: () {
+            launchUrl(Uri.parse(
+                'https://wa.me/?text=${Uri.encodeComponent(invitation())}'));
+          },
+          icon: const Icon(Icons.send, size: 16),
+          label: Text(translate('Send via WhatsApp'), style: style),
+        ),
+      ],
+    ).marginOnly(top: 4);
+  }
+
   Widget buildLeftPane(BuildContext context) {
     final isIncomingOnly = bind.isIncomingOnly();
     final isOutgoingOnly = bind.isOutgoingOnly();
@@ -89,9 +178,11 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         alignment: Alignment.center,
         child: loadLogo(),
       ),
+      buildNaBrandRow(context),
       buildTip(context),
       if (!isOutgoingOnly) buildIDBoard(context),
       if (!isOutgoingOnly) buildPasswordBoard(context),
+      if (!isOutgoingOnly) buildNaInvite(context),
       FutureBuilder<Widget>(
         future: Future.value(
             Obx(() => buildHelpCards(stateGlobal.updateUrl.value))),

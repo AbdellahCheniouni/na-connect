@@ -2,8 +2,9 @@ name: NA Connect - Windows build
 
 # Builds the NA Connect Windows x64 program from this repository.
 # Run it from the Actions tab: "NA Connect - Windows build" > "Run workflow".
-# Result: a single NA-Connect-<version>-x86_64.exe (portable + installer),
-# attached to a GitHub Release and to the run as a downloadable artifact.
+# Result: NA-Connect-<version>-x86_64-install.exe (setup) and
+# NA-Connect-<version>-x86_64-portable.exe (no install), attached to a GitHub
+# Release and to the run as a downloadable artifact.
 
 on:
   workflow_dispatch:
@@ -344,7 +345,10 @@ jobs:
           python3 ./generate.py -f ../../rustdesk/ -o . -e ../../rustdesk/rustdesk.exe
           popd
           mkdir -p ./SignOutput
-          mv ./target/release/rustdesk-portable-packer.exe ./SignOutput/NA-Connect-${{ env.VERSION }}-${{ matrix.job.arch }}.exe
+          # A packer whose file name ends in "install.exe" opens the setup screen when
+          # double-clicked; any other name runs the program directly (portable).
+          mv ./target/release/rustdesk-portable-packer.exe ./SignOutput/NA-Connect-${{ env.VERSION }}-${{ matrix.job.arch }}-install.exe
+          cp ./SignOutput/NA-Connect-${{ env.VERSION }}-${{ matrix.job.arch }}-install.exe ./SignOutput/NA-Connect-${{ env.VERSION }}-${{ matrix.job.arch }}-portable.exe
 
       - name: Publish Release
         uses: softprops/action-gh-release@de2c0eb89ae2a093876385947365aca7b0e5f844 # v1
