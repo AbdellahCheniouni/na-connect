@@ -168,6 +168,36 @@ jobs:
         with:
           version: ${{ env.LLVM_VERSION }}
 
+      - name: Provide unzip (missing on newer Windows runner images)
+        # subosito/flutter-action unpacks the Flutter SDK with `unzip` in Git Bash, which the
+        # current windows-2022 image no longer ships. A tiny shim backed by 7-Zip (preinstalled)
+        # or PowerShell is enough for the `unzip -q <zip> -d <dir>` call the action makes.
+        if: ${{ matrix.job.arch == 'x86_64' }}
+        shell: bash
+        run: |
+          if ! command -v unzip >/dev/null 2>&1; then
+            mkdir -p "$RUNNER_TEMP/shim"
+            cat > "$RUNNER_TEMP/shim/unzip" <<'EOF'
+          #!/usr/bin/env bash
+          dest="."; file=""
+          while [ $# -gt 0 ]; do
+            case "$1" in
+              -d) dest="$2"; shift 2;;
+              -q|-qq|-o|-n|-j) shift;;
+              *) file="$1"; shift;;
+            esac
+          done
+          mkdir -p "$dest"
+          if [ -x "/c/Program Files/7-Zip/7z.exe" ]; then
+            "/c/Program Files/7-Zip/7z.exe" x -y -bso0 -bsp0 "-o$dest" "$file"
+          else
+            pwsh -NoProfile -Command "Expand-Archive -Force -LiteralPath '$file' -DestinationPath '$dest'"
+          fi
+          EOF
+            chmod +x "$RUNNER_TEMP/shim/unzip"
+            cygpath -w "$RUNNER_TEMP/shim" >> "$GITHUB_PATH"
+          fi
+
       - name: Install flutter
         id: flutter
         # arm64 builds with FLUTTER_WINDOWS_ARM_VERSION (>=3.44); x64 stays on FLUTTER_VERSION.
