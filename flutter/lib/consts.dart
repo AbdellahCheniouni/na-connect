@@ -407,7 +407,7 @@ const kCommConfKeyLang = 'lang';
 
 // NA Connect additions
 const kNaBgTint = 'na-bg-tint';
-const kNaDesigner = 'Anderson';
+const kNaDesigner = 'Abdellah Cheniouni';
 
 const kMobilePageConstraints = BoxConstraints(maxWidth: 600);
 

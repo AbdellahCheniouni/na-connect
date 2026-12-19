@@ -372,7 +372,11 @@ jobs:
           sed -i '/dpiAware/d' res/manifest.xml
           pushd ./libs/portable
           pip3 install -r requirements.txt
-          python3 ./generate.py -f ../../rustdesk/ -o . -e ../../rustdesk/rustdesk.exe
+          # The installer copies the extracted folder to "Program Files\NA-Connect" and then
+          # creates shortcuts, the service and the startup entry for NA-Connect.exe, so the main
+          # program must already carry that name inside the package.
+          mv ../../rustdesk/rustdesk.exe ../../rustdesk/NA-Connect.exe
+          python3 ./generate.py -f ../../rustdesk/ -o . -e ../../rustdesk/NA-Connect.exe
           popd
           mkdir -p ./SignOutput
           # A packer whose file name ends in "install.exe" opens the setup screen when

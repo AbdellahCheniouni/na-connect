@@ -13,7 +13,7 @@ import sys
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 APP_NAME = "NA-Connect"  # letters, digits, "-" and "_" only (RustDesk installer rule)
 DISPLAY = "NA Connect"
-DESIGNER = "Anderson"  # shown in file properties; the UI uses kNaDesigner in flutter/lib/consts.dart
+DESIGNER = "Abdellah Cheniouni"  # shown in file properties; the UI uses kNaDesigner in flutter/lib/consts.dart
 ACCENT = "D01B2A"  # brand red: white text on it is 5.4:1 (WCAG AA)
 
 EDITS = [
