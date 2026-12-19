@@ -63,6 +63,16 @@ EDITS = [
         f'FileDescription = "{DISPLAY} Remote Desktop"',
         1,
     ),
+    # File properties of the self-extracting packer (the exe people download)
+    (
+        "libs/portable/Cargo.toml",
+        'LegalCopyright = "Copyright © 2026 Purslane Tech Pte. Ltd. All rights reserved."',
+        f'LegalCopyright = "Designed by {DESIGNER}. Based on RustDesk (AGPL-3.0)."',
+        1,
+    ),
+    ("libs/portable/Cargo.toml", 'ProductName = "RustDesk"', f'ProductName = "{DISPLAY}"', 1),
+    ("libs/portable/Cargo.toml", 'OriginalFilename = "rustdesk.exe"', f'OriginalFilename = "{APP_NAME}.exe"', 1),
+    ("libs/portable/Cargo.toml", 'FileDescription = "RustDesk Remote Desktop"', f'FileDescription = "{DISPLAY} Remote Desktop"', 1),
     # Title text in the desktop tab bar was a hard-coded literal
     (
         "flutter/lib/desktop/widgets/tabbar_widget.dart",
