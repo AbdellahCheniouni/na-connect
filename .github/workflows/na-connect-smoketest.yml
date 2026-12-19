@@ -1,0 +1,182 @@
+name: NA Connect - Windows smoke test
+
+# Installs the published NA-Connect-*-install.exe on a clean Windows runner the way a user
+# would (the silent install runs the same code as the setup screen), starts it and reports:
+#   - are the program files, the service, the shortcuts and the firewall rules in place,
+#   - can the program reach the internet (does it register with the rendezvous server),
+#   - what does the window look like (screenshot).
+# The results are attached to the release "na-connect-diag" (overwritten on every run).
+# Run it from the Actions tab: "NA Connect - Windows smoke test" > "Run workflow".
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag that holds the exe to test"
+        type: string
+        default: "na-connect-latest"
+
+permissions:
+  contents: write
+
+jobs:
+  smoke:
+    name: install + network + window
+    runs-on: windows-2022
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      APP: NA-Connect
+    steps:
+      - name: Prepare folders
+        run: New-Item -ItemType Directory -Force dl, out | Out-Null
+
+      - name: Download the published installer
+        run: |
+          gh release download "${{ inputs.tag }}" --repo $env:REPO --pattern '*-install.exe' --dir dl
+          Get-ChildItem dl | Format-Table Name, Length
+          Get-FileHash dl\*.exe -Algorithm SHA256 | Format-List Hash
+          [System.Environment]::OSVersion.VersionString
+
+      - name: Can this machine reach the servers?
+        continue-on-error: true
+        run: |
+          $h = 'rs-ny.rustdesk.com'
+          try {
+            $ips = (Resolve-DnsName $h -Type A -ErrorAction Stop | Where-Object { $_.Type -eq 'A' }).IPAddress
+            "DNS  $h -> $ips"
+          } catch { "DNS  $h FAILED: $($_.Exception.Message)" }
+          foreach ($p in 21116, 21117, 443) {
+            $r = Test-NetConnection $h -Port $p -WarningAction SilentlyContinue
+            "TCP  ${h}:$p reachable = $($r.TcpTestSucceeded)"
+          }
+          foreach ($u in 'https://github.com', 'https://www.google.com') {
+            try { "HTTPS $u -> $((Invoke-WebRequest $u -UseBasicParsing -TimeoutSec 20).StatusCode)" }
+            catch { "HTTPS $u FAILED: $($_.Exception.Message)" }
+          }
+
+      - name: Install (silent = same code as the Install button)
+        run: |
+          $exe = (Get-ChildItem dl -Filter '*-install.exe' | Select-Object -First 1).FullName
+          "Running: $exe --silent-install"
+          $p = Start-Process -FilePath $exe -ArgumentList '--silent-install' -PassThru
+          $deadline = (Get-Date).AddMinutes(4)
+          while ((Get-Date) -lt $deadline) {
+            if ((Test-Path "C:\Program Files\$env:APP\$env:APP.exe") -and (Get-Service -Name $env:APP -ErrorAction SilentlyContinue)) { break }
+            Start-Sleep 3
+          }
+          Start-Sleep 15
+          "installer process exited = $($p.HasExited)"
+
+      - name: Check what the installer created
+        run: |
+          function Check($name, $cond, $detail = '') {
+            $s = if ($cond) { 'PASS' } else { 'FAIL' }
+            $line = "$s  $name  $detail"
+            Write-Host $line
+            Add-Content out\summary.txt $line
+          }
+          $dir = "C:\Program Files\$env:APP"
+          Check 'NA-Connect.exe is in Program Files' (Test-Path "$dir\$env:APP.exe") $dir
+          Check 'no leftover rustdesk.exe' (-not (Test-Path "$dir\rustdesk.exe"))
+          Check 'flutter_windows.dll present' (Test-Path "$dir\flutter_windows.dll")
+          Check 'data folder present' (Test-Path "$dir\data\flutter_assets")
+          if (Test-Path "$dir\$env:APP.exe") {
+            $vi = (Get-Item "$dir\$env:APP.exe").VersionInfo
+            Check 'file properties say NA Connect' ($vi.ProductName -eq 'NA Connect') "$($vi.ProductName) | $($vi.LegalCopyright)"
+          }
+          $svc = Get-Service -Name $env:APP -ErrorAction SilentlyContinue
+          Check 'service is installed' ($null -ne $svc)
+          Check 'service is running' ($svc -and $svc.Status -eq 'Running') "$($svc.Status)"
+          $lnk = Get-ChildItem 'C:\ProgramData\Microsoft\Windows\Start Menu\Programs' -Recurse -Filter '*NA*Connect*.lnk' -ErrorAction SilentlyContinue
+          Check 'Start menu shortcut' ($null -ne $lnk) ($lnk.FullName -join '; ')
+          $unin = Get-ChildItem 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue | Where-Object { $_.PSChildName -like '*NA-Connect*' }
+          Check 'listed in Apps and features (uninstall entry)' ($null -ne $unin) ($unin.PSChildName -join '; ')
+          $fw = netsh advfirewall firewall show rule name=all | Select-String 'NA-Connect'
+          Check 'firewall rules created' ($null -ne $fw) "$(@($fw).Count) lines"
+          "--- processes"
+          Get-CimInstance Win32_Process | Where-Object { $_.Name -like 'NA-Connect*' } | Select-Object ProcessId, Name, CommandLine | Format-List
+
+      - name: Wait until the program is online
+        run: |
+          function Cfg-Dirs {
+            $roots = @("$env:APPDATA\$env:APP\config", "C:\Windows\System32\config\systemprofile\AppData\Roaming\$env:APP\config")
+            $roots += (Get-ChildItem 'C:\Windows\ServiceProfiles' -Directory -ErrorAction SilentlyContinue | ForEach-Object { "$($_.FullName)\AppData\Roaming\$env:APP\config" })
+            $roots | Where-Object { Test-Path $_ }
+          }
+          $online = $false
+          for ($i = 0; $i -lt 50; $i++) {
+            foreach ($d in Cfg-Dirs) {
+              if (Get-ChildItem $d -Filter *.toml -ErrorAction SilentlyContinue | Select-String -Pattern 'key_confirmed\s*=\s*true' -Quiet) { $online = $true }
+            }
+            if ($online) { break }
+            Start-Sleep 3
+          }
+          $line = "$(if ($online) {'PASS'} else {'FAIL'})  registered with the rendezvous server (key_confirmed = true)  waited $($i * 3)s"
+          Write-Host $line
+          Add-Content out\summary.txt $line
+          "config folders found:"
+          Cfg-Dirs
+          foreach ($d in Cfg-Dirs) {
+            "--- $d (secrets hidden)"
+            Get-ChildItem $d -Filter *.toml | ForEach-Object {
+              "[$($_.Name)]"
+              Get-Content $_.FullName | Where-Object { $_ -match '^(key_confirmed|id|serial|salt|rendezvous|custom|approve|verification|enable|direct|whitelist|temporary)' -and $_ -notmatch 'password|pk|sk' }
+            }
+          }
+
+      - name: Ask the program for its ID (needs the service)
+        continue-on-error: true
+        run: |
+          $o = 'out\getid.txt'
+          $p = Start-Process -FilePath "C:\Program Files\$env:APP\$env:APP.exe" -ArgumentList '--get-id' -RedirectStandardOutput $o -RedirectStandardError out\getid.err -PassThru -NoNewWindow
+          if (-not $p.WaitForExit(30000)) { $p.Kill(); 'get-id timed out' }
+          $id = (Get-Content $o -ErrorAction SilentlyContinue | Select-Object -First 1)
+          $line = "$(if ($id -match '^\d{6,12}$') {'PASS'} else {'FAIL'})  --get-id printed an ID  ($id)"
+          Write-Host $line
+          Add-Content out\summary.txt $line
+
+      - name: Open the window and take a screenshot
+        continue-on-error: true
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          function Shot($path) {
+            $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size)
+            $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+            $g.Dispose(); $bmp.Dispose()
+            "screenshot $path $($b.Width)x$($b.Height)"
+          }
+          Start-Process -FilePath "C:\Program Files\$env:APP\$env:APP.exe"
+          Start-Sleep 25
+          Get-Process -Name $env:APP -ErrorAction SilentlyContinue | Select-Object Id, MainWindowTitle | Format-Table
+          Shot 'out\window-1.png'
+          Start-Sleep 20
+          Shot 'out\window-2.png'
+
+      - name: Collect logs
+        if: always()
+        continue-on-error: true
+        run: |
+          $logs = @()
+          $logs += Get-ChildItem "$env:APPDATA\$env:APP" -Recurse -Filter *.log -ErrorAction SilentlyContinue
+          $logs += Get-ChildItem 'C:\Windows\ServiceProfiles', 'C:\Windows\System32\config\systemprofile\AppData\Roaming' -Recurse -Filter *.log -ErrorAction SilentlyContinue | Where-Object { $_.FullName -like "*$env:APP*" }
+          foreach ($f in $logs) {
+            "=== $($f.FullName)  ($($f.Length) bytes)"
+            Get-Content $f.FullName -Tail 70 | Where-Object { $_ -notmatch 'password|secret|\bpk\b|\bsk\b' }
+          }
+
+      - name: Publish the results
+        if: always()
+        run: |
+          Get-Content out\summary.txt -ErrorAction SilentlyContinue
+          gh release view na-connect-diag --repo $env:REPO *> $null
+          if ($LASTEXITCODE -ne 0) { gh release create na-connect-diag --repo $env:REPO --prerelease --title "NA Connect test results" --notes "Latest Windows smoke-test results. Overwritten on every run." }
+          gh release upload na-connect-diag (Get-ChildItem out -File).FullName --repo $env:REPO --clobber
+          if (Select-String -Path out\summary.txt -Pattern '^FAIL' -Quiet) { Write-Host '::warning::Some checks failed - see the summary above'; exit 1 }
