@@ -396,6 +396,24 @@ jobs:
           cd SignOutput
           sha256sum NA-Connect-*.exe > SHA256SUMS.txt
           cat SHA256SUMS.txt
+          {
+            echo "NA Connect ${{ env.VERSION }} for Windows 64-bit (Windows 7 SP1 - 11)."
+            echo
+            echo "**Install**: download the file ending in \`-install.exe\`, double-click it. **Portable**: the \`-portable.exe\` file."
+            echo
+            echo "### Verify your download (SHA-256)"
+            echo '```'
+            cat SHA256SUMS.txt
+            echo '```'
+            echo "PowerShell: \`certutil -hashfile <file> SHA256\`. Build proof: \`gh attestation verify <file> --repo ${{ github.repository }}\`."
+            echo
+            echo "### Look the files up on VirusTotal"
+            while read -r sum name; do
+              echo "- ${name#\*}: https://www.virustotal.com/gui/file/${sum}"
+            done < SHA256SUMS.txt
+            echo
+            echo "This program is not code-signed yet, so Windows SmartScreen may warn (More info > Run anyway). Remote-control programs are often reported as RemoteAdmin/riskware by security products; see docs/ANTIVIRUS.md before adding any exception."
+          } > RELEASE_NOTES.md
 
       - name: Build attestation (signed proof of where this exe was built)
         if: env.UPLOAD_ARTIFACT == 'true'
@@ -410,6 +428,7 @@ jobs:
         with:
           prerelease: false
           tag_name: ${{ env.TAG_NAME }}
+          body_path: ./SignOutput/RELEASE_NOTES.md
           files: |
             ./SignOutput/NA-Connect-*.exe
             ./SignOutput/SHA256SUMS.txt

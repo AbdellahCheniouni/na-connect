@@ -108,8 +108,8 @@ if (-not $g443) {
     Say 'The network is fine but Windows Firewall has no NA Connect rule. Re-run the installer (it adds the rules).'
     Say 'الشبكة سليمة لكن لا توجد قاعدة للبرنامج في جدار الحماية. أعد تشغيل المثبّت.'
 } else {
-    Say 'The network path to the server is open. If the program still says "not ready", an antivirus is probably blocking it:'
-    Say 'مسار الشبكة إلى الخادم مفتوح. إن بقي البرنامج «غير جاهز» فالأرجح أن مضاد الفيروسات يمنعه: أضف المجلد C:\Program Files\NA-Connect إلى الاستثناءات.'
+    Say 'The network path to the server is open. If the program still says "not ready", a security program may be blocking it:'
+    Say 'مسار الشبكة إلى الخادم مفتوح. إن بقي البرنامج «غير جاهز» فقد يحجبه برنامج حماية: تحقق من الملف أولاً (README ← مضادات الفيروسات ، docs/ANTIVIRUS.md) قبل إضافة أي استثناء.'
 }
 
 $desktop = [Environment]::GetFolderPath('Desktop')

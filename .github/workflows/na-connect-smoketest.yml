@@ -164,15 +164,21 @@ jobs:
       - name: Safe defaults are active (protection layer)
         continue-on-error: true
         run: |
-          function Opt($k) {
-            $o = "out\opt-$k.txt"
-            $p = Start-Process -FilePath "C:\Program Files\$env:APP\$env:APP.exe" -ArgumentList '--option', $k -RedirectStandardOutput $o -RedirectStandardError out\opt.err -PassThru -NoNewWindow
+          function Opt([string[]]$a) {
+            $o = 'out\opt-' + (($a -join '_') -replace '[^A-Za-z0-9_-]', '') + '.txt'
+            $p = Start-Process -FilePath "C:\Program Files\$env:APP\$env:APP.exe" -ArgumentList $a -RedirectStandardOutput $o -RedirectStandardError out\opt.err -PassThru -NoNewWindow
             if (-not $p.WaitForExit(30000)) { $p.Kill() }
             (Get-Content $o -ErrorAction SilentlyContinue | Select-Object -First 1)
           }
+          # control: --option must be able to read back a value that was just written
+          Opt @('--option', 'enable-audio', 'N') | Out-Null
+          $c = Opt @('--option', 'enable-audio')
+          $line = "$(if ($c -eq 'N') {'PASS'} else {'FAIL'})  control: --option reads back a value it just set  ('$c')"
+          Write-Host $line; Add-Content out\summary.txt $line
+          Opt @('--option', 'enable-audio', '""') | Out-Null
           $want = [ordered]@{ 'enable-terminal' = 'N'; 'enable-tunnel' = 'N'; 'enable-block-input' = 'N'; 'enable-lan-discovery' = 'N'; 'allow-auto-disconnect' = 'Y'; 'auto-disconnect-timeout' = '10'; 'temporary-password-length' = '8' }
           foreach ($k in $want.Keys) {
-            $got = Opt $k
+            $got = Opt @('--option', $k)
             $line = "$(if ($got -eq $want[$k]) {'PASS'} else {'FAIL'})  default $k = $($want[$k])  (program says: '$got')"
             Write-Host $line
             Add-Content out\summary.txt $line

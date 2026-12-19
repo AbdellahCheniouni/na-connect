@@ -38,13 +38,16 @@ mod tests {
             .unwrap()
             .insert("enable-terminal".to_owned(), "Y".to_owned());
         apply_defaults();
-        let defaults = DEFAULT_SETTINGS.read().unwrap();
+        let mut defaults = DEFAULT_SETTINGS.write().unwrap();
         assert_eq!(defaults.get("enable-terminal").map(String::as_str), Some("Y"));
         assert_eq!(defaults.get("enable-tunnel").map(String::as_str), Some("N"));
         assert_eq!(
             defaults.get("temporary-password-length").map(String::as_str),
             Some("8")
         );
+        for (key, _) in SAFE_DEFAULTS {
+            defaults.remove(*key);
+        }
     }
 
     #[test]
