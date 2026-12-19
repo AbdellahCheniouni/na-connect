@@ -14,7 +14,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 APP_NAME = "NA-Connect"  # letters, digits, "-" and "_" only (RustDesk installer rule)
 DISPLAY = "NA Connect"
 DESIGNER = "Anderson"  # shown in file properties; the UI uses kNaDesigner in flutter/lib/consts.dart
-ACCENT = "0F766E"  # teal 700: white text on it passes WCAG AA
+ACCENT = "D01B2A"  # brand red: white text on it is 5.4:1 (WCAG AA)
 
 EDITS = [
     # (file, old, new, expected_count)
@@ -72,10 +72,11 @@ EDITS = [
         "                              style: const TextStyle(fontSize: 13),\n",
         1,
     ),
-    # Colour theme: blue -> teal
+    # Colour theme: blue -> brand red
     ("flutter/lib/common.dart", "Color(0xFF0071FF)", f"Color(0xFF{ACCENT})", 1),
     ("flutter/lib/common.dart", "Color(0x770071FF)", f"Color(0x77{ACCENT})", 1),
     ("flutter/lib/common.dart", "Color(0xAA0071FF)", f"Color(0xAA{ACCENT})", 1),
+    ("flutter/lib/common.dart", "Color(0xFF2C8CFF)", f"Color(0xFF{ACCENT})", 2),
 ]
 
 

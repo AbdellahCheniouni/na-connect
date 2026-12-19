@@ -261,8 +261,8 @@ class NaTint {
 const List<NaTint> kNaTints = [
   NaTint('default', 'Default', Color(0xFFFFFFFF), Color(0xFFEFEFF2),
       Color(0xFF18191E), Color(0xFF24252B)),
-  NaTint('teal', 'Teal', Color(0xFFF0FAF8), Color(0xFFDDF1EE),
-      Color(0xFF0F1F1E), Color(0xFF162B29)),
+  NaTint('red', 'Red', Color(0xFFFFF5F5), Color(0xFFFBE3E4),
+      Color(0xFF1E1214), Color(0xFF2D1A1D)),
   NaTint('blue', 'Blue', Color(0xFFF1F6FD), Color(0xFFDEE9F8),
       Color(0xFF0F1A2B), Color(0xFF16243A)),
   NaTint('green', 'Green', Color(0xFFF2F9F1), Color(0xFFE0F0DD),
@@ -325,16 +325,16 @@ class MyTheme {
   }
 
   static const Color grayBg = Color(0xFFEFEFF2);
-  static const Color accent = Color(0xFF0F766E);
-  static const Color accent50 = Color(0x770F766E);
-  static const Color accent80 = Color(0xAA0F766E);
+  static const Color accent = Color(0xFFD01B2A);
+  static const Color accent50 = Color(0x77D01B2A);
+  static const Color accent80 = Color(0xAAD01B2A);
   static const Color canvasColor = Color(0xFF212121);
   static const Color border = Color(0xFFCCCCCC);
   static const Color idColor = Color(0xFF00B6F0);
   static const Color darkGray = Color.fromARGB(255, 148, 148, 148);
   static const Color cmIdColor = Color(0xFF21790B);
   static const Color dark = Colors.black87;
-  static const Color button = Color(0xFF0F766E);
+  static const Color button = Color(0xFFD01B2A);
   static const Color hoverBorder = Color(0xFF999999);
 
   // ListTile
@@ -528,7 +528,7 @@ class MyTheme {
         style:
             MenuStyle(backgroundColor: MaterialStatePropertyAll(Colors.white))),
     colorScheme: ColorScheme.light(
-        primary: Colors.blue, secondary: accent, background: grayBg),
+        primary: accent, secondary: accent, background: grayBg),
     popupMenuTheme: PopupMenuThemeData(
         color: Colors.white,
         shape: RoundedRectangleBorder(
@@ -636,7 +636,7 @@ class MyTheme {
         style: MenuStyle(
             backgroundColor: MaterialStatePropertyAll(Color(0xFF121212)))),
     colorScheme: ColorScheme.dark(
-      primary: Colors.blue,
+      primary: Color(0xFFFF5C62),
       secondary: accent,
       background: Color(0xFF24252B),
     ),
@@ -1397,7 +1397,7 @@ Color? _msgboxColor(String type) {
   if (type.contains("error") || type == "re-input-password") {
     return Color(0xFFE04F5F);
   }
-  return Color(0xFF0F766E);
+  return Color(0xFFD01B2A);
 }
 
 Widget msgboxIcon(String type) {

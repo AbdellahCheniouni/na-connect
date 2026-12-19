@@ -13,10 +13,12 @@ import cairocffi as cairo
 from PIL import Image
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-NAVY = (0x0B / 255, 0x1F / 255, 0x3A / 255)
-NAVY2 = (0x0F / 255, 0x4C / 255, 0x5C / 255)
-TEAL = (0x2D / 255, 0xD4 / 255, 0xBF / 255)
-TEAL2 = (0x14 / 255, 0xB8 / 255, 0xA6 / 255)
+# Brand palette: red and white (original artwork; not AnyDesk's mark).
+RED_HI = (0xFF / 255, 0x4B / 255, 0x4B / 255)   # tile gradient, top-left
+RED_LO = (0xC1 / 255, 0x12 / 255, 0x1F / 255)   # tile gradient, bottom-right
+RED = (0xD0 / 255, 0x1B / 255, 0x2A / 255)      # accent used in the UI (D01B2A)
+RED_ON_DARK = (0xFF / 255, 0x5C / 255, 0x62 / 255)  # lighter red for dark backgrounds
+INK = (0x1B / 255, 0x1D / 255, 0x23 / 255)      # wordmark on light backgrounds
 WHITE = (1, 1, 1)
 
 
@@ -29,43 +31,61 @@ def rounded_rect(ctx, x, y, w, h, r):
     ctx.close_path()
 
 
+def pointer_path(ctx, ox, oy, s):
+    """Classic arrow cursor, tip at (ox, oy), height about 0.98*s."""
+    pts = [(0, 0), (0, 0.86), (0.2, 0.68), (0.33, 0.98), (0.46, 0.93), (0.33, 0.63), (0.58, 0.63)]
+    ctx.move_to(ox + pts[0][0] * s, oy + pts[0][1] * s)
+    for px, py in pts[1:]:
+        ctx.line_to(ox + px * s, oy + py * s)
+    ctx.close_path()
+
+
 def draw_mark(ctx, size, tile=True):
-    """Draw the app mark into a size x size box (origin top-left)."""
+    """Draw the app mark into a size x size box (origin top-left).
+
+    A white "N" (two bars and a diagonal, rounded ends) with a remote-control
+    cursor at its lower right, on a red squircle with a soft top-left light.
+    """
     ctx.save()
     ctx.scale(size / 1024.0, size / 1024.0)
     if tile:
         g = cairo.LinearGradient(0, 0, 1024, 1024)
-        g.add_color_stop_rgb(0, *NAVY)
-        g.add_color_stop_rgb(1, *NAVY2)
-        rounded_rect(ctx, 0, 0, 1024, 1024, 226)
+        g.add_color_stop_rgb(0, *RED_HI)
+        g.add_color_stop_rgb(1, *RED_LO)
+        rounded_rect(ctx, 0, 0, 1024, 1024, 230)
         ctx.set_source(g)
         ctx.fill()
-    # monitor
-    ctx.set_source_rgb(*WHITE)
-    ctx.set_line_width(58)
-    ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+        glow = cairo.RadialGradient(260, 140, 0, 260, 140, 760)
+        glow.add_color_stop_rgba(0, 1, 1, 1, 0.26)
+        glow.add_color_stop_rgba(1, 1, 1, 1, 0)
+        rounded_rect(ctx, 0, 0, 1024, 1024, 230)
+        ctx.set_source(glow)
+        ctx.fill()
+    ink = WHITE if tile else RED
     ctx.set_line_cap(cairo.LINE_CAP_ROUND)
-    rounded_rect(ctx, 190, 235, 644, 420, 70)
+    ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+    # soft shadow under the letter (tile only)
+    if tile:
+        ctx.set_source_rgba(0.45, 0, 0.05, 0.28)
+        ctx.set_line_width(112)
+        ctx.move_to(280, 758)
+        ctx.line_to(280, 302)
+        ctx.line_to(640, 758)
+        ctx.line_to(640, 302)
+        ctx.stroke()
+    ctx.set_source_rgb(*ink)
+    ctx.set_line_width(112)
+    ctx.move_to(280, 740)
+    ctx.line_to(280, 284)
+    ctx.line_to(640, 740)
+    ctx.line_to(640, 284)
     ctx.stroke()
-    ctx.move_to(512, 655)
-    ctx.line_to(512, 745)
-    ctx.stroke()
-    ctx.move_to(372, 760)
-    ctx.line_to(652, 760)
-    ctx.stroke()
-    # pointer (remote control cursor)
-    pts = [(585, 395), (585, 800), (690, 705), (760, 850), (850, 810), (780, 670), (915, 670)]
-    ctx.move_to(*pts[0])
-    for p in pts[1:]:
-        ctx.line_to(*p)
-    ctx.close_path()
-    ctx.set_line_width(34)
-    ctx.set_source_rgb(*NAVY)
+    # cursor: white body with a red keyline so it cuts cleanly through the letter
+    pointer_path(ctx, 610, 560, 400)
+    ctx.set_source_rgb(*(RED_LO if tile else WHITE))
+    ctx.set_line_width(46)
     ctx.stroke_preserve()
-    g2 = cairo.LinearGradient(585, 395, 915, 850)
-    g2.add_color_stop_rgb(0, *TEAL)
-    g2.add_color_stop_rgb(1, *TEAL2)
-    ctx.set_source(g2)
+    ctx.set_source_rgb(*ink)
     ctx.fill()
     ctx.restore()
 
@@ -80,7 +100,7 @@ def mark_png(size, tile=True):
     return Image.open(buf).convert("RGBA")
 
 
-def wide_logo(text_rgb, height=120):
+def wide_logo(text_rgb, accent_rgb=RED, height=120):
     """Header logo, max 300x60 in the UI, rendered at 2x."""
     width = 600
     s = cairo.ImageSurface(cairo.FORMAT_ARGB32, width, height)
@@ -96,7 +116,7 @@ def wide_logo(text_rgb, height=120):
     # text_extents -> (x_bearing, y_bearing, width, height, x_advance, y_advance)
     c.move_to(126, height / 2.0 + ext[3] / 2.0 - 2)
     c.show_text("NA ")
-    c.set_source_rgb(*TEAL2)
+    c.set_source_rgb(*accent_rgb)
     c.show_text("Connect")
     buf = io.BytesIO()
     s.write_to_png(buf)
@@ -123,9 +143,9 @@ def main():
     mark_png(32).save(out("res/tray-icon.ico"), sizes=[(32, 32), (16, 16)])
     # Flutter UI assets (git-ignored upstream: add with `git add -f`)
     mark_png(256).save(out("flutter/assets/icon.png"))
-    wide_logo(NAVY).save(out("flutter/assets/logo.png"))
-    wide_logo(NAVY).save(out("flutter/assets/logo_light.png"))
-    wide_logo(WHITE).save(out("flutter/assets/logo_dark.png"))
+    wide_logo(INK).save(out("flutter/assets/logo.png"))
+    wide_logo(INK).save(out("flutter/assets/logo_light.png"))
+    wide_logo(WHITE, RED_ON_DARK).save(out("flutter/assets/logo_dark.png"))
     # preview sheet
     sheet = Image.new("RGBA", (1300, 460), (238, 242, 247, 255))
     sheet.alpha_composite(mark_png(300), (30, 30))
@@ -133,9 +153,9 @@ def main():
     sheet.alpha_composite(mark_png(48), (360, 190))
     sheet.alpha_composite(mark_png(32), (430, 190))
     light = Image.new("RGBA", (620, 150), (255, 255, 255, 255))
-    light.alpha_composite(wide_logo(NAVY), (10, 10))
-    dark = Image.new("RGBA", (620, 150), (14, 25, 44, 255))
-    dark.alpha_composite(wide_logo(WHITE), (10, 10))
+    light.alpha_composite(wide_logo(INK), (10, 10))
+    dark = Image.new("RGBA", (620, 150), (24, 25, 30, 255))
+    dark.alpha_composite(wide_logo(WHITE, RED_ON_DARK), (10, 10))
     sheet.alpha_composite(light, (650, 30))
     sheet.alpha_composite(dark, (650, 200))
     sheet.save(out("docs/brand-preview.png"))

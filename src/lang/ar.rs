@@ -836,7 +836,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("Remote terminal access requires an active desktop session", "يتطلب الوصول إلى الطرفية عن بُعد جلسة سطح مكتب نشطة"),
         ("designed-by-{}", "تصميم: {}"),
         ("Background color", "لون الخلفية"),
-        ("Teal", "تركوازي"),
+        ("Red", "أحمر"),
         ("Blue", "أزرق"),
         ("Green", "أخضر"),
         ("Purple", "بنفسجي"),
