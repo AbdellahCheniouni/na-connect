@@ -165,8 +165,9 @@ jobs:
         continue-on-error: true
         run: |
           $logs = @()
-          $logs += Get-ChildItem "$env:APPDATA\$env:APP" -Recurse -Filter *.log -ErrorAction SilentlyContinue
-          $logs += Get-ChildItem 'C:\Windows\ServiceProfiles', 'C:\Windows\System32\config\systemprofile\AppData\Roaming' -Recurse -Filter *.log -ErrorAction SilentlyContinue | Where-Object { $_.FullName -like "*$env:APP*" }
+          $roots = @("$env:APPDATA\$env:APP\log", "C:\Windows\ServiceProfiles\LocalService\AppData\Roaming\$env:APP\log", "C:\Windows\ServiceProfiles\NetworkService\AppData\Roaming\$env:APP\log", "C:\Windows\System32\config\systemprofile\AppData\Roaming\$env:APP\log")
+          foreach ($r in $roots) { if (Test-Path $r) { "log folder: $r"; $logs += Get-ChildItem $r -Recurse -Filter *.log -ErrorAction SilentlyContinue } else { "no log folder: $r" } }
+          $logs = $logs | Where-Object { $_.FullName -notmatch 'uninstall-amyuni' }
           foreach ($f in $logs) {
             "=== $($f.FullName)  ($($f.Length) bytes)"
             Get-Content $f.FullName -Tail 70 | Where-Object { $_ -notmatch 'password|secret|\bpk\b|\bsk\b' }
@@ -178,5 +179,5 @@ jobs:
           Get-Content out\summary.txt -ErrorAction SilentlyContinue
           gh release view na-connect-diag --repo $env:REPO *> $null
           if ($LASTEXITCODE -ne 0) { gh release create na-connect-diag --repo $env:REPO --prerelease --title "NA Connect test results" --notes "Latest Windows smoke-test results. Overwritten on every run." }
-          gh release upload na-connect-diag (Get-ChildItem out -File).FullName --repo $env:REPO --clobber
+          gh release upload na-connect-diag (Get-ChildItem out -File | Where-Object { $_.Length -gt 0 }).FullName --repo $env:REPO --clobber
           if (Select-String -Path out\summary.txt -Pattern '^FAIL' -Quiet) { Write-Host '::warning::Some checks failed - see the summary above'; exit 1 }
