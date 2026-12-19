@@ -325,8 +325,9 @@ class ToolbarState {
 }
 
 class _ToolbarTheme {
-  static const Color blueColor = MyTheme.button;
-  static const Color hoverBlueColor = MyTheme.accent;
+  // NA Connect: neutral graphite (the brand red is kept for close/recording).
+  static const Color blueColor = Color(0xFF3B4049);
+  static const Color hoverBlueColor = Color(0xFF596070);
   static Color inactiveColor = Colors.grey[800]!;
   static Color hoverInactiveColor = Colors.grey[850]!;
 
@@ -850,6 +851,10 @@ class _RemoteToolbarState extends State<RemoteToolbar> {
         bind.mainGetBuildinOption(key: kOptionHideToolbarKeyboardSettings) !=
             'Y') {
       toolbarItems.add(_KeyboardMenu(id: widget.id, ffi: widget.ffi));
+    }
+    // NA Connect: file transfer for the same peer without leaving the session.
+    if (!isWeb && widget.ffi.connType == ConnType.defaultConn) {
+      toolbarItems.add(_FileTransferMenu(id: widget.id, ffi: widget.ffi));
     }
     toolbarItems.add(_ChatMenu(id: widget.id, ffi: widget.ffi));
     if (!isWeb) {
@@ -2893,6 +2898,31 @@ class _ChatMenuState extends State<_ChatMenu> {
       ffi: widget.ffi,
       onPressed: () =>
           bind.sessionRequestVoiceCall(sessionId: widget.ffi.sessionId),
+    );
+  }
+}
+
+/// NA Connect: opens the two-pane file manager for the peer of this session.
+/// The file window reuses the saved password; if "remember password" was not
+/// ticked when connecting, it asks for it once.
+class _FileTransferMenu extends StatelessWidget {
+  final String id;
+  final FFI ffi;
+  const _FileTransferMenu({Key? key, required this.id, required this.ffi})
+      : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    final model = Provider.of<FfiModel>(context);
+    // Hidden when the remote side has switched file transfer off.
+    if (model.permissions['file'] == false) return const Offstage();
+    return _IconMenuButton(
+      icon: Icon(Icons.folder_copy_outlined,
+          color: Colors.white, size: _ToolbarTheme.buttonSize * 0.62),
+      tooltip: 'Transfer file',
+      onPressed: () => connect(context, id, isFileTransfer: true),
+      color: _ToolbarTheme.blueColor,
+      hoverColor: _ToolbarTheme.hoverBlueColor,
     );
   }
 }
