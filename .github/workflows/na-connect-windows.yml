@@ -118,6 +118,8 @@ jobs:
     runs-on: ${{ matrix.job.os }}
     permissions:
       contents: write
+      id-token: write # build attestation (proof that this exe was built from this repository)
+      attestations: write
     strategy:
       fail-fast: false
       matrix:
@@ -376,6 +378,9 @@ jobs:
           # creates shortcuts, the service and the startup entry for NA-Connect.exe, so the main
           # program must already carry that name inside the package.
           mv ../../rustdesk/rustdesk.exe ../../rustdesk/NA-Connect.exe
+          # Helper that tells a user why the program cannot reach the server (DNS, blocked port,
+          # proxy, antivirus). It is installed next to the program.
+          cp ../../tools/windows/NA-Connect-Check-Network.ps1 ../../tools/windows/NA-Connect-Check-Network.bat ../../rustdesk/
           python3 ./generate.py -f ../../rustdesk/ -o . -e ../../rustdesk/NA-Connect.exe
           popd
           mkdir -p ./SignOutput
@@ -383,6 +388,21 @@ jobs:
           # double-clicked; any other name runs the program directly (portable).
           mv ./target/release/rustdesk-portable-packer.exe ./SignOutput/NA-Connect-${{ env.VERSION }}-${{ matrix.job.arch }}-install.exe
           cp ./SignOutput/NA-Connect-${{ env.VERSION }}-${{ matrix.job.arch }}-install.exe ./SignOutput/NA-Connect-${{ env.VERSION }}-${{ matrix.job.arch }}-portable.exe
+
+      - name: Checksums (SHA-256) so a download can be verified
+        shell: bash
+        if: env.UPLOAD_ARTIFACT == 'true'
+        run: |
+          cd SignOutput
+          sha256sum NA-Connect-*.exe > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Build attestation (signed proof of where this exe was built)
+        if: env.UPLOAD_ARTIFACT == 'true'
+        continue-on-error: true
+        uses: actions/attest-build-provenance@v3
+        with:
+          subject-path: ./SignOutput/NA-Connect-*.exe
 
       - name: Publish Release
         uses: softprops/action-gh-release@de2c0eb89ae2a093876385947365aca7b0e5f844 # v1
@@ -392,6 +412,7 @@ jobs:
           tag_name: ${{ env.TAG_NAME }}
           files: |
             ./SignOutput/NA-Connect-*.exe
+            ./SignOutput/SHA256SUMS.txt
 
       - name: Upload NA Connect exe as workflow artifact
         if: env.UPLOAD_ARTIFACT == 'true'

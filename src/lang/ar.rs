@@ -12,7 +12,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("Start service", "بدء الخدمة"),
         ("Service is running", "الخدمة تعمل"),
         ("Service is not running", "الخدمة لا تعمل"),
-        ("not_ready_status", "غير جاهز. الرجاء التأكد من الاتصال"),
+        ("not_ready_status", "غير جاهز: لا اتصال بالخادم. تحقّق من الإنترنت ومضاد الفيروسات والجدار الناري، أو فعّل WebSocket من الإعدادات ← الشبكة"),
         ("Control Remote Desktop", "التحكم بسطح المكتب البعيد"),
         ("Transfer file", "نقل ملف"),
         ("Connect", "اتصال"),
@@ -845,5 +845,6 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("Copy invitation", "نسخ الدعوة"),
         ("Send via WhatsApp", "إرسال عبر واتساب"),
         ("na-invite-title", "دعوة للوصول عن بُعد"),
+        ("Only accept if you know this person and asked for their help. Never give your password to someone who contacted you first.", "اقبل فقط إن كنت تعرف هذا الشخص وطلبتَ مساعدته. لا تعطِ كلمة السر لمن تواصل معك أولاً."),
     ].iter().cloned().collect();
 }

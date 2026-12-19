@@ -15,6 +15,10 @@ on:
         description: "Release tag that holds the exe to test"
         type: string
         default: "na-connect-latest"
+  # Every finished build is tested automatically.
+  workflow_run:
+    workflows: ["NA Connect - Windows build"]
+    types: [completed]
 
 permissions:
   contents: write
@@ -22,6 +26,7 @@ permissions:
 jobs:
   smoke:
     name: install + network + window
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: windows-2022
     timeout-minutes: 25
     defaults:
@@ -32,12 +37,17 @@ jobs:
       REPO: ${{ github.repository }}
       APP: NA-Connect
     steps:
+      - name: Checkout (for the helper scripts)
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+
       - name: Prepare folders
         run: New-Item -ItemType Directory -Force dl, out | Out-Null
 
       - name: Download the published installer
         run: |
-          gh release download "${{ inputs.tag }}" --repo $env:REPO --pattern '*-install.exe' --dir dl
+          gh release download "${{ inputs.tag || 'na-connect-latest' }}" --repo $env:REPO --pattern '*-install.exe' --dir dl
           Get-ChildItem dl | Format-Table Name, Length
           Get-FileHash dl\*.exe -Algorithm SHA256 | Format-List Hash
           [System.Environment]::OSVersion.VersionString
@@ -57,6 +67,17 @@ jobs:
           foreach ($u in 'https://github.com', 'https://www.google.com') {
             try { "HTTPS $u -> $((Invoke-WebRequest $u -UseBasicParsing -TimeoutSec 20).StatusCode)" }
             catch { "HTTPS $u FAILED: $($_.Exception.Message)" }
+          }
+
+      - name: Does the server accept WebSocket on port 443? (fallback for networks that block 21116)
+        continue-on-error: true
+        run: |
+          foreach ($u in 'wss://rs-ny.rustdesk.com/ws/id', 'wss://rs-ny.rustdesk.com/ws/relay', 'ws://rs-ny.rustdesk.com/ws/id') {
+            $ws = New-Object System.Net.WebSockets.ClientWebSocket
+            $cts = New-Object System.Threading.CancellationTokenSource 15000
+            try { $ws.ConnectAsync([Uri]$u, $cts.Token).Wait(); "WS   $u -> $($ws.State)" }
+            catch { "WS   $u FAILED: $($_.Exception.InnerException.Message)" }
+            finally { $ws.Dispose() }
           }
 
       - name: Install (silent = same code as the Install button)
@@ -139,6 +160,31 @@ jobs:
           $line = "$(if ($id -match '^\d{6,12}$') {'PASS'} else {'FAIL'})  --get-id printed an ID  ($id)"
           Write-Host $line
           Add-Content out\summary.txt $line
+
+      - name: Safe defaults are active (protection layer)
+        continue-on-error: true
+        run: |
+          function Opt($k) {
+            $o = "out\opt-$k.txt"
+            $p = Start-Process -FilePath "C:\Program Files\$env:APP\$env:APP.exe" -ArgumentList '--option', $k -RedirectStandardOutput $o -RedirectStandardError out\opt.err -PassThru -NoNewWindow
+            if (-not $p.WaitForExit(30000)) { $p.Kill() }
+            (Get-Content $o -ErrorAction SilentlyContinue | Select-Object -First 1)
+          }
+          $want = [ordered]@{ 'enable-terminal' = 'N'; 'enable-tunnel' = 'N'; 'enable-block-input' = 'N'; 'enable-lan-discovery' = 'N'; 'allow-auto-disconnect' = 'Y'; 'auto-disconnect-timeout' = '10'; 'temporary-password-length' = '8' }
+          foreach ($k in $want.Keys) {
+            $got = Opt $k
+            $line = "$(if ($got -eq $want[$k]) {'PASS'} else {'FAIL'})  default $k = $($want[$k])  (program says: '$got')"
+            Write-Host $line
+            Add-Content out\summary.txt $line
+          }
+
+      - name: Run the user network check script (Windows PowerShell 5.1)
+        continue-on-error: true
+        shell: powershell
+        run: |
+          & "$env:GITHUB_WORKSPACE\tools\windows\NA-Connect-Check-Network.ps1"
+          $r = Join-Path ([Environment]::GetFolderPath('Desktop')) 'NA-Connect-network-report.txt'
+          if (Test-Path $r) { Copy-Item $r out\network-report.txt; "report copied" } else { "no report file" }
 
       - name: Open the window and take a screenshot
         continue-on-error: true

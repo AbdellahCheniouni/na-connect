@@ -1081,6 +1081,24 @@ class _CmControlPanel extends StatelessWidget {
     return Column(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
+        if (showAccept && client.type_() == ClientType.remote)
+          Padding(
+            padding: EdgeInsets.only(bottom: 8.0, left: 4.0, right: 4.0),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.shield_outlined, size: 14, color: Colors.orange[800]),
+                SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    translate(
+                        'Only accept if you know this person and asked for their help. Never give your password to someone who contacted you first.'),
+                    style: TextStyle(fontSize: 11),
+                  ),
+                ),
+              ],
+            ),
+          ),
         Offstage(
           offstage: !showElevation || !showAccept,
           child: buildButton(context, color: Colors.green[700], onClick: () {
