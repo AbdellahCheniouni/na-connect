@@ -51,6 +51,9 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   bool isCardClosed = false;
 
   final RxBool _editHover = false.obs;
+  // NA Connect: whether this computer accepts saved-password connections without approval.
+  final RxBool _naUnattendedOn = false.obs;
+  int _naUnattendedTick = 0;
   final RxBool _block = false.obs;
 
   final GlobalKey _childKey = GlobalKey();
@@ -182,6 +185,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       buildTip(context),
       if (!isOutgoingOnly) buildIDBoard(context),
       if (!isOutgoingOnly) buildPasswordBoard(context),
+      if (!isOutgoingOnly) buildNaUnattended(context),
       if (!isOutgoingOnly) buildNaInvite(context),
       FutureBuilder<Widget>(
         future: Future.value(
@@ -475,6 +479,127 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         ],
       ),
     );
+  }
+
+  // NA Connect: unattended access ("الدخول الدائم"). Only the owner of THIS computer can turn it
+  // on, by choosing a permanent password here. Someone who types that password on their side and
+  // ticks "Remember password" can later connect from Recent sessions or Favorites without anyone
+  // accepting. The connection window on this computer still shows every active session.
+  Future<void> _naRefreshUnattended() async {
+    final passwordSet =
+        (await bind.mainGetCommon(key: "permanent-password-set")) == "true";
+    final method = await bind.mainGetOption(key: kOptionVerificationMethod);
+    final approve = await bind.mainGetOption(key: kOptionApproveMode);
+    _naUnattendedOn.value =
+        passwordSet && method != kUseTemporaryPassword && approve != 'click';
+  }
+
+  Widget buildNaUnattended(BuildContext context) {
+    if (bind.isDisableSettings() || isChangePermanentPasswordDisabled()) {
+      return const Offstage();
+    }
+    final textColor = Theme.of(context).textTheme.titleLarge?.color;
+    return Obx(() {
+      final on = _naUnattendedOn.value;
+      return Container(
+        margin: const EdgeInsets.only(left: 20, right: 12, top: 0, bottom: 4),
+        child: Row(
+          children: [
+            Icon(
+              on ? Icons.lock_open_rounded : Icons.lock_outline_rounded,
+              size: 18,
+              color: on ? Colors.green[700] : textColor?.withOpacity(0.5),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                translate(on ? 'na-unattended-on' : 'na-unattended-off'),
+                style: TextStyle(
+                    fontSize: 12, color: textColor?.withOpacity(0.8)),
+              ),
+            ),
+            TextButton(
+              onPressed: () => _naUnattendedDialog(),
+              child: Text(
+                translate(on ? 'na-unattended-manage' : 'na-unattended-setup'),
+                style: const TextStyle(fontSize: 12),
+              ),
+            ),
+          ],
+        ),
+      );
+    });
+  }
+
+  Future<void> _naAllowSavedPasswords() async {
+    // A permanent password only works if this computer accepts passwords at all.
+    if (gFFI.serverModel.verificationMethod == kUseTemporaryPassword) {
+      await gFFI.serverModel.setVerificationMethod(kUseBothPasswords);
+    }
+    if (gFFI.serverModel.approveMode == 'click') {
+      await gFFI.serverModel.setApproveMode('');
+    }
+    await _naRefreshUnattended();
+  }
+
+  void _naUnattendedDialog() async {
+    await _naRefreshUnattended();
+    final installed = !isWindows || bind.mainIsInstalled();
+    gFFI.dialogManager.show((setState, close, context) {
+      final on = _naUnattendedOn.value;
+      return CustomAlertDialog(
+        title: Row(children: [
+          Icon(on ? Icons.lock_open_rounded : Icons.lock_outline_rounded,
+              color: MyTheme.accent),
+          const SizedBox(width: 8),
+          Flexible(child: Text(translate('na-unattended-title'))),
+        ]),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(translate(on ? 'na-unattended-on' : 'na-unattended-off'),
+                  style: const TextStyle(fontWeight: FontWeight.w600)),
+              const SizedBox(height: 10),
+              Text(translate('na-unattended-steps')),
+              const SizedBox(height: 10),
+              Text(translate('na-unattended-warning'),
+                  style: TextStyle(color: Colors.orange[800], fontSize: 12)),
+              if (!installed) ...[
+                const SizedBox(height: 10),
+                Text(translate('na-unattended-install-tip'),
+                    style: const TextStyle(fontSize: 12)),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          dialogButton('Close', onPressed: close, isOutline: true),
+          if (on)
+            dialogButton(
+              'na-unattended-turn-off',
+              onPressed: () async {
+                await bind.mainSetPermanentPasswordWithResult(password: '');
+                await _naRefreshUnattended();
+                close();
+                showToast(translate('na-unattended-turned-off'));
+              },
+              buttonStyle: ButtonStyle(
+                  backgroundColor: MaterialStatePropertyAll(Colors.red)),
+            ),
+          dialogButton(
+            on ? 'na-unattended-change-password' : 'na-unattended-set-password',
+            onPressed: () {
+              close();
+              setPasswordDialog(notEmptyCallback: () => _naAllowSavedPasswords());
+            },
+          ),
+        ],
+        onCancel: close,
+      );
+    });
   }
 
   buildTip(BuildContext context) {
@@ -809,6 +934,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     super.initState();
     _updateTimer = periodic_immediate(const Duration(seconds: 1), () async {
       await gFFI.serverModel.fetchID();
+      if (_naUnattendedTick++ % 3 == 0) await _naRefreshUnattended();
       final error = await bind.mainGetError();
       if (systemError != error) {
         systemError = error;

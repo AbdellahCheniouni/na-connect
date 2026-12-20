@@ -971,11 +971,9 @@ _connectDialog(
   bool waitForAccept = false,
 }) async {
   final errUsername = ''.obs;
-  var rememberPassword = false;
-  if (passwordController != null) {
-    rememberPassword =
-        await bind.sessionGetRemember(sessionId: sessionId) ?? false;
-  }
+  // NA Connect: "Remember password" starts ticked, so a device can be opened again later from
+  // Recent sessions or Favorites without typing. Untick it on a computer other people use.
+  var rememberPassword = passwordController != null;
   if (osUsernameController != null) {
     osUsernameController.addListener(() {
       if (errUsername.value.isNotEmpty) {
