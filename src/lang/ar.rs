@@ -73,6 +73,8 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("Remember password", "تذكر كلمة المرور"),
         ("na-unattended-off", "الدخول الدائم متوقف: كل اتصال يحتاج موافقتك أو كلمة السر المؤقتة."),
         ("na-unattended-on", "الدخول الدائم مفعّل: من يعرف كلمة السر الدائمة يتصل دون موافقة."),
+        ("na-unattended-short-on", "الدخول الدائم: مفعّل"),
+        ("na-unattended-short-off", "الدخول الدائم: متوقف"),
         ("na-unattended-setup", "إعداد"),
         ("na-unattended-manage", "إدارة"),
         ("na-unattended-title", "الدخول الدائم (الاتصال دون موافقة)"),

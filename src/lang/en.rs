@@ -9,6 +9,8 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("Slogan_tip", "Made with heart in this chaotic world!"),
         ("na-unattended-off", "Unattended access is off: every connection needs your approval or the one-time password."),
         ("na-unattended-on", "Unattended access is on: anyone with your permanent password can connect without approval."),
+        ("na-unattended-short-on", "Unattended access: on"),
+        ("na-unattended-short-off", "Unattended access: off"),
         ("na-unattended-setup", "Set up"),
         ("na-unattended-manage", "Manage"),
         ("na-unattended-title", "Unattended access (connect without approval)"),

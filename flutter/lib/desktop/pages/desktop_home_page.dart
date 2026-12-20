@@ -513,7 +513,10 @@ class _DesktopHomePageState extends State<DesktopHomePage>
             const SizedBox(width: 6),
             Expanded(
               child: Text(
-                translate(on ? 'na-unattended-on' : 'na-unattended-off'),
+                translate(
+                    on ? 'na-unattended-short-on' : 'na-unattended-short-off'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                     fontSize: 12, color: textColor?.withOpacity(0.8)),
               ),
