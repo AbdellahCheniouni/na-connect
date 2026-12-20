@@ -4,7 +4,6 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/desktop/widgets/install_directory_confirmation.dart';
-import 'package:flutter_hbb/desktop/widgets/na_slogan.dart';
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/models/state_model.dart';
@@ -164,16 +163,8 @@ class _InstallPageBodyState extends State<_InstallPageBody>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // NA Connect: the slogan sits on the title line, so the layout below is unchanged.
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Text(translate('Installation'),
-                      style: Theme.of(context).textTheme.headlineMedium),
-                  const Spacer(),
-                  const NaSlogan(fontSize: 18),
-                ],
-              ),
+              Text(translate('Installation'),
+                  style: Theme.of(context).textTheme.headlineMedium),
               Table(
                 columnWidths: const {
                   0: IntrinsicColumnWidth(),
