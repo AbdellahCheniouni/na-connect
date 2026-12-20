@@ -105,7 +105,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     }
 
     return Column(children: [
-      const NaSlogan().marginOnly(bottom: 4),
+      const NaSlogan(fontSize: 15).marginOnly(top: 2, bottom: 4),
       Text(
         translate('designed-by-{$kNaDesigner}'),
         style: TextStyle(fontSize: 10, color: textColor?.withOpacity(0.6)),

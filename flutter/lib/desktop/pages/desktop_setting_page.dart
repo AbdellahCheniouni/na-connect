@@ -2740,19 +2740,14 @@ class _AboutState extends State<_About> {
                                 color: Colors.white,
                                 fontWeight: FontWeight.w700,
                                 fontSize: 15),
-                          ).marginOnly(bottom: 6),
-                          const NaSlogan(color: Colors.white, fontSize: 15)
-                              .marginOnly(bottom: 8),
+                          ).marginOnly(bottom: 8),
                           Text(
                             'Copyright © ${DateTime.now().toString().substring(0, 4)} Purslane Tech Pte. Ltd.\n$license',
                             style: const TextStyle(color: Colors.white),
                           ),
-                          Text(
-                            translate('Slogan_tip'),
-                            style: TextStyle(
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white),
-                          )
+                          // NA Connect: the slogan is "ابن الوطن" with the flag of Algeria.
+                          const NaSlogan(color: Colors.white, fontSize: 15)
+                              .marginOnly(top: 8),
                         ],
                       ),
                     ),
