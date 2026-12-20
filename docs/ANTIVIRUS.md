@@ -20,9 +20,9 @@ Windows service that you can see and remove in *Apps and features*.
 1. **Download only from this repository's Releases page.**
 2. **Check the file is the one GitHub built from this source:**
    - SHA-256: compare with `SHA256SUMS.txt` in the same release
-     (`certutil -hashfile NA-Connect-1.5.5-x86_64-install.exe SHA256`).
+     (`certutil -hashfile NA-Connect-1.5.5-x86_64.exe SHA256`).
    - Build attestation (needs the GitHub CLI):
-     `gh attestation verify NA-Connect-1.5.5-x86_64-install.exe --repo AbdellahCheniouni/na-connect`
+     `gh attestation verify NA-Connect-1.5.5-x86_64.exe --repo AbdellahCheniouni/na-connect`
 3. Upload it to <https://www.virustotal.com> and read the result for yourself. One or two engines
    flagging a remote-control program as "riskware / RemoteAdmin" is common; many engines flagging it
    as a trojan is not, and then you should not install it.
@@ -52,15 +52,26 @@ Ask the vendor to re-check the file. This is the legitimate way to get a program
 
 ## The permanent fix: code signing
 
-A signed program carries a publisher name and builds reputation with SmartScreen and security
-vendors. For open-source projects there is a free route:
+A signed program carries a publisher name and builds reputation with SmartScreen and with security
+vendors. Options, from the cheapest, and what to expect honestly:
 
-- **SignPath Foundation** gives free code-signing certificates to open-source projects. Its
-  conditions include an OSI-approved license (AGPL-3.0 qualifies), a fully automated build, multi-factor
-  authentication on GitHub and SignPath, and at least one previous release. The foundation reviews
-  each application and decides; acceptance is not guaranteed. Apply at <https://signpath.org>.
-- Paid alternatives: a code-signing certificate from a certificate authority, or a managed signing
-  service. These are tied to the person or company that buys them.
+- **SignPath Foundation (free for open source).** Its published conditions include: an OSI-approved
+  license, the project actively maintained and already released, binaries built from the team's *own*
+  source in a verifiable build (forks have extra conditions), multi-factor authentication, a published
+  "Code signing policy" page, manual approval of every release, and, for executable programs, "a
+  certain verifiable reputation". This project is a fresh rebrand of RustDesk with a single maintainer,
+  so acceptance is **uncertain and may need months of public history first**. The policy page is
+  already prepared in [CODE_SIGNING_POLICY.md](../CODE_SIGNING_POLICY.md) and an inactive example of
+  the workflow steps is in `docs/signpath-workflow.example.yml`. Apply at <https://signpath.org>.
+- **Certum "Open Source Code Signing"**: issued only to natural persons after document verification;
+  listed from about 69 EUR (check the current price and shipping/verification terms in their shop). The
+  certificate shows "Open Source Developer" as the publisher.
+- **SSL.com "IV" code signing**: for individuals, no company needed, paid.
+- **Microsoft Artifact Signing (formerly Trusted Signing)**: paid monthly; I could not confirm whether
+  Algeria is an eligible country, so check before relying on it.
 
-Once a signing service is approved, the release workflow in `.github/workflows/na-connect-windows.yml`
-is the place to add the signing step (the build already produces the final exe in `SignOutput/`).
+A new certificate does not give instant reputation: SmartScreen and vendors still learn from downloads,
+but a signed file is treated far better than an unsigned one.
+
+Once you hold a signing service, tell the maintainer (or an assistant) and add the signing step to the
+release workflow (see the example file).

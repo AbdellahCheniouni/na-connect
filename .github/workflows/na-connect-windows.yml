@@ -2,8 +2,8 @@ name: NA Connect - Windows build
 
 # Builds the NA Connect Windows x64 program from this repository.
 # Run it from the Actions tab: "NA Connect - Windows build" > "Run workflow".
-# Result: NA-Connect-<version>-x86_64-install.exe (setup) and
-# NA-Connect-<version>-x86_64-portable.exe (no install), attached to a GitHub
+# Result: one file, NA-Connect-<version>-x86_64.exe. Double-clicked it opens a screen with
+# "Accept and Install" and "Run without install" (portable). It is attached to a GitHub
 # Release and to the run as a downloadable artifact.
 
 on:
@@ -384,10 +384,9 @@ jobs:
           python3 ./generate.py -f ../../rustdesk/ -o . -e ../../rustdesk/NA-Connect.exe
           popd
           mkdir -p ./SignOutput
-          # A packer whose file name ends in "install.exe" opens the setup screen when
-          # double-clicked; any other name runs the program directly (portable).
-          mv ./target/release/rustdesk-portable-packer.exe ./SignOutput/NA-Connect-${{ env.VERSION }}-${{ matrix.job.arch }}-install.exe
-          cp ./SignOutput/NA-Connect-${{ env.VERSION }}-${{ matrix.job.arch }}-install.exe ./SignOutput/NA-Connect-${{ env.VERSION }}-${{ matrix.job.arch }}-portable.exe
+          # One file for both uses: with no arguments the packer opens the setup screen, which
+          # offers "Accept and Install" and "Run without install" (portable).
+          mv ./target/release/rustdesk-portable-packer.exe ./SignOutput/NA-Connect-${{ env.VERSION }}-${{ matrix.job.arch }}.exe
 
       - name: Checksums (SHA-256) so a download can be verified
         shell: bash
@@ -399,7 +398,7 @@ jobs:
           {
             echo "NA Connect ${{ env.VERSION }} for Windows 64-bit (Windows 7 SP1 - 11)."
             echo
-            echo "**Install**: download the file ending in \`-install.exe\`, double-click it. **Portable**: the \`-portable.exe\` file."
+            echo "**One file.** Double-click it, then choose **Accept and Install** (stays on the computer) or **Run without install** (portable, leaves nothing behind)."
             echo
             echo "### Verify your download (SHA-256)"
             echo '```'
@@ -414,6 +413,20 @@ jobs:
             echo
             echo "This program is not code-signed yet, so Windows SmartScreen may warn (More info > Run anyway). Remote-control programs are often reported as RemoteAdmin/riskware by security products; see docs/ANTIVIRUS.md before adding any exception."
           } > RELEASE_NOTES.md
+
+      - name: Keep only the current exe on the release (remove files of older builds)
+        if: env.UPLOAD_ARTIFACT == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for n in $(gh release view "$TAG_NAME" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null || true); do
+            case "$n" in
+              NA-Connect-*.exe|SHA256SUMS.txt)
+                echo "removing old asset $n"
+                gh release delete-asset "$TAG_NAME" "$n" --repo "$GITHUB_REPOSITORY" --yes || true ;;
+            esac
+          done
 
       - name: Build attestation (signed proof of where this exe was built)
         if: env.UPLOAD_ARTIFACT == 'true'

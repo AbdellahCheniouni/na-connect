@@ -208,6 +208,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("Closed manually by the peer", "اغلاق يدويا بواسطة القرين"),
         ("Enable remote configuration modification", "تفعيل تعديل اعدادات البعيد"),
         ("Run without install", "تشغيل بدون تثبيت"),
+        ("Install keeps NA Connect on this computer and starts it with Windows, so others can connect later. Run without install uses it once and leaves nothing behind.", "«تثبيت» يُبقي NA Connect على هذا الحاسوب ويشغّله مع ويندوز ليتمكن الآخرون من الاتصال لاحقاً. «تشغيل بدون تثبيت» يستعمله مرة واحدة دون أن يترك أي أثر."),
         ("Connect via relay", "الاتصال عبر وسيط"),
         ("Always connect via relay", "الاتصال باستخدام وسيط دائما"),
         ("whitelist_tip", "فقط قائمة الـ IP البيضاء تستطيع الوصول لي"),

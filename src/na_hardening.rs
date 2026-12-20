@@ -7,8 +7,8 @@ const SAFE_DEFAULTS: &[(&str, &str)] = &[
     ("enable-tunnel", "N"),
     ("enable-block-input", "N"),
     ("enable-lan-discovery", "N"),
-    ("allow-auto-disconnect", "Y"),
-    ("auto-disconnect-timeout", "10"),
+    // A session lasts until the person at this computer closes it (no idle time limit).
+    ("allow-auto-disconnect", "N"),
     ("temporary-password-length", "8"),
 ];
 

@@ -7,6 +7,8 @@ from hashlib import md5
 import brotli
 import datetime
 
+import bcj_x86
+
 # 4GB maximum
 length_count = 4
 # encoding
@@ -20,6 +22,11 @@ def normalize(path: str) -> str:
     while path.startswith('./'):
         path = path[2:]
     return path.lower()
+
+
+def is_code_file(path: str) -> bool:
+    path = normalize(path)
+    return path.endswith(('.dll', '.exe')) or path.endswith('data/app.so')
 
 
 def generate_md5_table(folder: str, level, exclude: str = None) -> dict:
@@ -41,8 +48,12 @@ def generate_md5_table(folder: str, level, exclude: str = None) -> dict:
             print(f"Processing {full_path}...")
             f = open(full_path, "rb")
             content = f.read()
+            # Executable code compresses about 6% better after the x86 branch filter.
+            # The packer (bin_reader.rs) undoes it for the same list of files, so
+            # is_code_file() here and in bin_reader.rs must always agree.
+            stored = bcj_x86.encode(content) if is_code_file(full_path) else content
             content_compressed = brotli.compress(
-                content, quality=level)
+                stored, quality=level, lgwin=24)
             md5_generator.update(content)
             md5_code = md5_generator.hexdigest().encode(encoding=encoding)
             res[full_path] = (content_compressed, md5_code)

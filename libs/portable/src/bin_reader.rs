@@ -206,6 +206,9 @@ impl BinaryData {
         let mut decoder = brotli::Decompressor::new(cursor, BUF_SIZE);
         let mut buf = Vec::new();
         decoder.read_to_end(&mut buf).ok();
+        if crate::bcj::is_code_file(&self.path) {
+            crate::bcj::decode(&mut buf);
+        }
         buf
     }
 
@@ -277,6 +280,42 @@ mod tests {
         files
             .iter()
             .find(|file| normalize_path(&file.path) == normalize_path(path))
+    }
+
+    fn compress(data: &[u8]) -> Vec<u8> {
+        use std::io::Write;
+        let mut out = Vec::new();
+        {
+            let mut writer = brotli::CompressorWriter::new(&mut out, 4096, 5, 24);
+            writer.write_all(data).unwrap();
+        }
+        out
+    }
+
+    #[test]
+    fn code_files_are_unfiltered_and_other_files_are_not_touched() {
+        // Code with plenty of CALL/JMP instructions, stored the way generate.py stores it.
+        let mut code = Vec::new();
+        for n in 0..400u32 {
+            code.extend_from_slice(&[0x55, 0x8B, 0xEC, 0xE8]);
+            code.extend_from_slice(&(n.wrapping_mul(97).wrapping_sub(5000)).to_le_bytes());
+            code.extend_from_slice(&[0xE9, 0x10, 0x00, 0x00, 0x00, 0xC3]);
+        }
+        let mut filtered = code.clone();
+        crate::bcj::encode(&mut filtered);
+        assert_ne!(filtered, code);
+        // Text that happens to hold E8 bytes must come back unchanged because it is not code.
+        let note: Vec<u8> = vec![0xE8, 0x01, 0x00, 0x00, 0x00, 0xE8, 0xFF, 0xFF, 0xFF, 0xFF, 0x20];
+
+        let code_br = compress(&filtered);
+        let note_br = compress(&note);
+        let (files, _) = parse(blob(
+            &[("./lib/core.dll", &code_br), ("./note.bin", &note_br)],
+            "./app.exe",
+        ))
+        .unwrap();
+        assert_eq!(entry(&files, "./lib/core.dll").unwrap().decompress(), code);
+        assert_eq!(entry(&files, "./note.bin").unwrap().decompress(), note);
     }
 
     #[test]

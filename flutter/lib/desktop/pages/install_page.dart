@@ -251,6 +251,11 @@ class _InstallPageBodyState extends State<_InstallPageBody>
                       )
                     ],
                   )).marginSymmetric(vertical: 2 * em),
+              Text(
+                translate(
+                    'Install keeps NA Connect on this computer and starts it with Windows, so others can connect later. Run without install uses it once and leaves nothing behind.'),
+                style: const TextStyle(fontSize: 12),
+              ).marginOnly(bottom: 10),
               Row(
                 children: [
                   Expanded(

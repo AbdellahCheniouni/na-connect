@@ -1,7 +1,10 @@
 name: NA Connect - Windows smoke test
 
-# Installs the published NA-Connect-*-install.exe on a clean Windows runner the way a user
-# would (the silent install runs the same code as the setup screen), starts it and reports:
+# Tests the published single file NA-Connect-<version>-x86_64.exe on a clean Windows runner:
+#   - double-clicked it must open the setup screen (install / run without install),
+#   - it must also run without installing (portable) and get online,
+# then installs it the way a user would (the silent install runs the same code as the setup
+# screen), starts it and reports:
 #   - are the program files, the service, the shortcuts and the firewall rules in place,
 #   - can the program reach the internet (does it register with the rendezvous server),
 #   - what does the window look like (screenshot).
@@ -47,7 +50,7 @@ jobs:
 
       - name: Download the published installer
         run: |
-          gh release download "${{ inputs.tag || 'na-connect-latest' }}" --repo $env:REPO --pattern '*-install.exe' --dir dl
+          gh release download "${{ inputs.tag || 'na-connect-latest' }}" --repo $env:REPO --pattern 'NA-Connect-*.exe' --dir dl
           Get-ChildItem dl | Format-Table Name, Length
           Get-FileHash dl\*.exe -Algorithm SHA256 | Format-List Hash
           [System.Environment]::OSVersion.VersionString
@@ -80,9 +83,72 @@ jobs:
             finally { $ws.Dispose() }
           }
 
+      - name: One file - double-click opens the setup screen (install or run without install)
+        continue-on-error: true
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          function Shot($path) {
+            $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size)
+            $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+            $g.Dispose(); $bmp.Dispose()
+          }
+          $exe = (Get-ChildItem dl -Filter 'NA-Connect-*.exe' | Select-Object -First 1)
+          $mb = [math]::Round($exe.Length / 1MB, 2)
+          $line = "INFO  size of the single exe: $($exe.Length) bytes ($mb MB)"
+          Write-Host $line; Add-Content out\summary.txt $line
+          $line = "$(if ($exe.Name -notmatch 'install|portable') {'PASS'} else {'FAIL'})  file name has no install/portable suffix  ($($exe.Name))"
+          Write-Host $line; Add-Content out\summary.txt $line
+          Start-Process -FilePath $exe.FullName
+          Start-Sleep 45
+          $app = Get-CimInstance Win32_Process | Where-Object { $_.Name -eq "$env:APP.exe" }
+          $app | Select-Object ProcessId, CommandLine | Format-List
+          $setup = $app | Where-Object { $_.CommandLine -match '--install' }
+          $line = "$(if ($setup) {'PASS'} else {'FAIL'})  double-click starts the setup screen (--install)"
+          Write-Host $line; Add-Content out\summary.txt $line
+          $line = "$(if (-not (Test-Path "C:\Program Files\$env:APP")) {'PASS'} else {'FAIL'})  nothing is installed before the user chooses"
+          Write-Host $line; Add-Content out\summary.txt $line
+          Shot 'out\setup-screen.png'
+          Get-Process -Name "$env:APP*" -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep 3
+
+      - name: One file - run without install (portable) and get online
+        continue-on-error: true
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          function Shot($path) {
+            $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size)
+            $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+            $g.Dispose(); $bmp.Dispose()
+          }
+          $exe = (Get-ChildItem dl -Filter 'NA-Connect-*.exe' | Select-Object -First 1)
+          # "Run without install" re-launches the program with --noinstall; the packer accepts the same argument.
+          Start-Process -FilePath $exe.FullName -ArgumentList '--noinstall'
+          $online = $false
+          for ($i = 0; $i -lt 40; $i++) {
+            Start-Sleep 3
+            $cfg = "$env:APPDATA\$env:APP\config"
+            if ((Test-Path $cfg) -and (Get-ChildItem $cfg -Filter *.toml -ErrorAction SilentlyContinue | Select-String -Pattern 'key_confirmed\s*=\s*true' -Quiet)) { $online = $true; break }
+          }
+          $line = "$(if ($online) {'PASS'} else {'FAIL'})  portable run registers with the server (key_confirmed = true)  waited $($i * 3)s"
+          Write-Host $line; Add-Content out\summary.txt $line
+          $run = Get-Process -Name $env:APP -ErrorAction SilentlyContinue
+          $line = "$(if ($run) {'PASS'} else {'FAIL'})  portable program window process is running"
+          Write-Host $line; Add-Content out\summary.txt $line
+          $line = "$(if (-not (Get-Service -Name $env:APP -ErrorAction SilentlyContinue) -and -not (Test-Path "C:\Program Files\$env:APP")) {'PASS'} else {'FAIL'})  portable run installed nothing (no service, no Program Files folder)"
+          Write-Host $line; Add-Content out\summary.txt $line
+          Shot 'out\portable.png'
+          Get-Process -Name "$env:APP*" -ErrorAction SilentlyContinue | Stop-Process -Force
+          Start-Sleep 3
+
       - name: Install (silent = same code as the Install button)
         run: |
-          $exe = (Get-ChildItem dl -Filter '*-install.exe' | Select-Object -First 1).FullName
+          $exe = (Get-ChildItem dl -Filter 'NA-Connect-*.exe' | Select-Object -First 1).FullName
           "Running: $exe --silent-install"
           $p = Start-Process -FilePath $exe -ArgumentList '--silent-install' -PassThru
           $deadline = (Get-Date).AddMinutes(4)
@@ -176,7 +242,7 @@ jobs:
           $line = "$(if ($c -eq 'N') {'PASS'} else {'FAIL'})  control: --option reads back a value it just set  ('$c')"
           Write-Host $line; Add-Content out\summary.txt $line
           Opt @('--option', 'enable-audio', '""') | Out-Null
-          $want = [ordered]@{ 'enable-terminal' = 'N'; 'enable-tunnel' = 'N'; 'enable-block-input' = 'N'; 'enable-lan-discovery' = 'N'; 'allow-auto-disconnect' = 'Y'; 'auto-disconnect-timeout' = '10'; 'temporary-password-length' = '8' }
+          $want = [ordered]@{ 'enable-terminal' = 'N'; 'enable-tunnel' = 'N'; 'enable-block-input' = 'N'; 'enable-lan-discovery' = 'N'; 'allow-auto-disconnect' = 'N'; 'temporary-password-length' = '8' }
           foreach ($k in $want.Keys) {
             $got = Opt @('--option', $k)
             $line = "$(if ($got -eq $want[$k]) {'PASS'} else {'FAIL'})  default $k = $($want[$k])  (program says: '$got')"
