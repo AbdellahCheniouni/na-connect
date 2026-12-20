@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <iostream>
+#include <string>
 
 #include "win32_desktop.h"
 #include "flutter_window.h"
@@ -21,6 +22,29 @@ const std::vector<std::string> parameters_white_list = {"--install", "--cm"};
 
 const wchar_t* getWindowClassName();
 
+// NA Connect: a GUI program that exits without a word looks like a crash. When the core library
+// cannot be loaded (usually because a security program quarantined it), say so and say why.
+// Only for a launch made by a person (shortcut, double-click, setup screen). Background modes such
+// as --service, --server, --tray or --cm, and anything in session 0, must not wait on a dialog.
+static bool IsPersonLaunch(const wchar_t* command_line)
+{
+  DWORD session = 0;
+  if (::ProcessIdToSessionId(::GetCurrentProcessId(), &session) && session == 0) {
+    return false;
+  }
+  std::wstring args = command_line ? command_line : L"";
+  args.erase(0, args.find_first_not_of(L" \t"));
+  return args.empty() || args.rfind(L"--install", 0) == 0 || args.rfind(L"--noinstall", 0) == 0;
+}
+
+static void ShowStartError(DWORD code)
+{
+  std::wstring c = std::to_wstring(code);
+  std::wstring text = std::wstring(L"\u062A\u0639\u0630\u0651\u0631 \u062A\u0634\u063A\u064A\u0644 NA Connect \u0644\u0623\u0646 \u0645\u0644\u0641\u0647 \u0627\u0644\u0623\u0633\u0627\u0633\u064A librustdesk.dll \u0645\u0641\u0642\u0648\u062F \u0623\u0648 \u0645\u062D\u062C\u0648\u0628 (\u062E\u0637\u0623 \u0648\u064A\u0646\u062F\u0648\u0632 ") + c + L").\n\u064A\u062D\u062F\u062B \u0647\u0630\u0627 \u063A\u0627\u0644\u0628\u0627\u064B \u062D\u064A\u0646 \u064A\u0646\u0642\u0644 \u0628\u0631\u0646\u0627\u0645\u062C \u0627\u0644\u062D\u0645\u0627\u064A\u0629 \u0627\u0644\u0645\u0644\u0641 \u0625\u0644\u0649 \u0627\u0644\u062D\u062C\u0631 \u0628\u0639\u062F \u0627\u0644\u062A\u062B\u0628\u064A\u062A.\n- \u0627\u0641\u062A\u062D \u0627\u0644\u062D\u062C\u0631 \u0623\u0648 \u0627\u0644\u062A\u0642\u0627\u0631\u064A\u0631 \u0641\u064A \u0628\u0631\u0646\u0627\u0645\u062C \u0627\u0644\u062D\u0645\u0627\u064A\u0629 \u0648\u0627\u0628\u062D\u062B \u0639\u0646 NA Connect.\n- \u062A\u0623\u0643\u062F \u0623\u0646\u0643 \u062D\u0645\u0651\u0644\u062A \u0627\u0644\u0628\u0631\u0646\u0627\u0645\u062C \u0645\u0646 \u0635\u0641\u062D\u062A\u0647 \u0627\u0644\u0631\u0633\u0645\u064A\u0629 \u0642\u0628\u0644 \u0627\u0633\u062A\u0631\u062C\u0627\u0639 \u0623\u064A \u0645\u0644\u0641.\n- \u0634\u063A\u0651\u0644 NA-Connect-Check.bat \u0641\u064A \u0645\u062C\u0644\u062F \u0627\u0644\u0628\u0631\u0646\u0627\u0645\u062C \u0644\u062A\u062D\u0635\u0644 \u0639\u0644\u0649 \u062A\u0642\u0631\u064A\u0631 \u0643\u0627\u0645\u0644.\n\n" +
+                      L"NA Connect could not start: its core file librustdesk.dll is missing or blocked (Windows error " + c + L").\nThis usually happens when an antivirus program moves the file to quarantine after installation.\n- Open your antivirus quarantine or reports and look for NA Connect.\n- Make sure NA Connect came from its official page before restoring any file.\n- Run NA-Connect-Check.bat in the program folder for a full report.";
+  ::MessageBoxW(nullptr, text.c_str(), L"NA Connect", MB_OK | MB_ICONERROR | MB_SETFOREGROUND);
+}
+
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command)
 {
@@ -30,7 +54,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   HINSTANCE hInstance = LoadLibraryA("librustdesk.dll");
   if (!hInstance)
   {
+    DWORD load_error = ::GetLastError();
     std::cout << "Failed to load librustdesk.dll." << std::endl;
+    if (IsPersonLaunch(command_line)) ShowStartError(load_error);
     return EXIT_FAILURE;
   }
   FUNC_RUSTDESK_CORE_MAIN rustdesk_core_main =
@@ -38,6 +64,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   if (!rustdesk_core_main)
   {
     std::cout << "Failed to get rustdesk_core_main." << std::endl;
+    if (IsPersonLaunch(command_line)) ShowStartError(::GetLastError());
     return EXIT_FAILURE;
   }
   FUNC_RUSTDESK_FREE_ARGS free_c_args =

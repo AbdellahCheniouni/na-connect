@@ -1,0 +1,44 @@
+name: NA Connect - check the Windows helper scripts
+
+# Quick test (about 3 minutes) of tools/windows/*.ps1 on a real Windows runner:
+# the script must parse under Windows PowerShell 5.1 and run to the end.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "tools/windows/**"
+      - ".github/workflows/na-connect-scripts.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  scripts:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          persist-credentials: false
+
+      - name: Parse every script (Windows PowerShell 5.1)
+        shell: powershell
+        run: |
+          $bad = 0
+          Get-ChildItem tools\windows -Filter *.ps1 | ForEach-Object {
+            $tokens = $null; $errors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$tokens, [ref]$errors)
+            if ($errors.Count) { $bad++; "FAIL  $($_.Name)"; $errors | ForEach-Object { "  line $($_.Extent.StartLineNumber): $($_.Message)" } }
+            else { "PASS  $($_.Name) parses" }
+          }
+          if ($bad) { exit 1 }
+
+      - name: Run the check script to the end (nothing installed here)
+        shell: powershell
+        run: |
+          & "$env:GITHUB_WORKSPACE\tools\windows\NA-Connect-Check.ps1"
+          $r = Join-Path ([Environment]::GetFolderPath('Desktop')) 'NA-Connect-report.txt'
+          if (-not (Test-Path $r)) { 'FAIL  no report was written'; exit 1 }
+          'PASS  report written'
+          Get-Content $r -Encoding UTF8 | Select-Object -First 60

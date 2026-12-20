@@ -15,8 +15,8 @@ comes with a SHA-256 list and a GitHub build attestation.
 ## Verifying a download
 
 ```
-certutil -hashfile NA-Connect-1.5.5-x86_64.exe SHA256
-gh attestation verify NA-Connect-1.5.5-x86_64.exe --repo AbdellahCheniouni/na-connect
+certutil -hashfile NA-Connect-1.5.5-x86_64-Setup.exe SHA256
+gh attestation verify NA-Connect-1.5.5-x86_64-Setup.exe --repo AbdellahCheniouni/na-connect
 ```
 
 More about antivirus warnings: [docs/ANTIVIRUS.md](docs/ANTIVIRUS.md).

@@ -272,6 +272,14 @@ fn execute(path: PathBuf, args: Vec<String>, _ui: bool) {
     }
 }
 
+/// True when the file name (not the folder) says "portable", e.g. NA-Connect-1.5.5-x86_64-Portable.exe.
+fn is_portable_name(arg_exe: &str) -> bool {
+    Path::new(&arg_exe.replace('\\', "/"))
+        .file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.to_lowercase().contains("portable"))
+}
+
 fn main() -> Result<(), String> {
     let mut args = Vec::new();
     let mut arg_exe = Default::default();
@@ -288,10 +296,11 @@ fn main() -> Result<(), String> {
     let quick_support = args.is_empty() && win::is_quick_support_exe(&arg_exe);
     #[cfg(not(windows))]
     let quick_support = false;
-    // One file does both jobs: double-clicked with no arguments it opens the setup page, which
-    // offers "Accept and Install" and "Run without install" (portable). Any argument, such as
-    // --silent-install or --noinstall, skips the page. Quick-support builds keep their own mode.
-    let click_setup = args.is_empty() && !quick_support;
+    // Double-clicked with no arguments, the setup file opens the setup page, which offers
+    // "Accept and Install" and "Run without install". A copy whose file name contains "portable"
+    // runs the program straight away instead. Any argument, such as --silent-install or
+    // --noinstall, skips the page. Quick-support builds keep their own mode.
+    let click_setup = args.is_empty() && !quick_support && !is_portable_name(&arg_exe);
 
     #[cfg(windows)]
     if args.first().is_some_and(|arg| arg == "--update") {
@@ -386,6 +395,16 @@ mod win {
 #[cfg(test)]
 mod meta_tests {
     use super::*;
+
+    #[test]
+    fn only_a_portable_file_name_skips_the_setup_page() {
+        assert!(is_portable_name("C:\\Users\\a\\Downloads\\NA-Connect-1.5.5-x86_64-Portable.exe"));
+        assert!(is_portable_name("D:/usb/na-connect-portable.exe"));
+        assert!(!is_portable_name("C:\\Users\\a\\Downloads\\NA-Connect-1.5.5-x86_64-Setup.exe"));
+        // A folder called "portable" does not count, only the file name.
+        assert!(!is_portable_name("C:\\portable\\NA-Connect-1.5.5-x86_64-Setup.exe"));
+        assert!(!is_portable_name(""));
+    }
 
     #[test]
     fn resolve_within_rejects_paths_that_escape() {

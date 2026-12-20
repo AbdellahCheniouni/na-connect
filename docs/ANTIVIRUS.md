@@ -20,14 +20,22 @@ Windows service that you can see and remove in *Apps and features*.
 1. **Download only from this repository's Releases page.**
 2. **Check the file is the one GitHub built from this source:**
    - SHA-256: compare with `SHA256SUMS.txt` in the same release
-     (`certutil -hashfile NA-Connect-1.5.5-x86_64.exe SHA256`).
+     (`certutil -hashfile NA-Connect-1.5.5-x86_64-Setup.exe SHA256`).
    - Build attestation (needs the GitHub CLI):
-     `gh attestation verify NA-Connect-1.5.5-x86_64.exe --repo AbdellahCheniouni/na-connect`
+     `gh attestation verify NA-Connect-1.5.5-x86_64-Setup.exe --repo AbdellahCheniouni/na-connect`
 3. Upload it to <https://www.virustotal.com> and read the result for yourself. One or two engines
    flagging a remote-control program as "riskware / RemoteAdmin" is common; many engines flagging it
    as a trojan is not, and then you should not install it.
 4. Only if 1–3 are fine and your product still blocks it, add an exception for
    `C:\Program Files\NA-Connect`. Never add an exception for a file whose source you cannot verify.
+
+## If the window appears and then closes by itself
+
+That is the typical sign of a security program that moved program files to quarantine after the
+installation, or that stops the program while it runs. Run `NA-Connect-Check.bat` (in the program
+folder): it compares every file with `files-sha256.txt`, starts the program for 20 seconds and records
+the exit code, and reads the Windows crash events and Microsoft Defender detections. Kaspersky's own
+detections are only visible in Kaspersky (Quarantine / Reports).
 
 ## If Kaspersky (or another product) blocks it
 

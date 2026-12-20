@@ -1,10 +1,10 @@
 name: NA Connect - Windows smoke test
 
-# Tests the published single file NA-Connect-<version>-x86_64.exe on a clean Windows runner:
-#   - double-clicked it must open the setup screen (install / run without install),
-#   - it must also run without installing (portable) and get online,
-# then installs it the way a user would (the silent install runs the same code as the setup
-# screen), starts it and reports:
+# Tests the published files on a clean Windows runner:
+#   - Setup.exe opens the setup screen; Portable.exe and the Ready.zip folder run and get online,
+#   - a missing core file gives a message instead of a silent exit,
+#   - clicking "Accept and install" installs it and the program window stays open,
+# then reinstalls silently and reports:
 #   - are the program files, the service, the shortcuts and the firewall rules in place,
 #   - can the program reach the internet (does it register with the rendezvous server),
 #   - what does the window look like (screenshot).
@@ -31,7 +31,7 @@ jobs:
     name: install + network + window
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: windows-2022
-    timeout-minutes: 25
+    timeout-minutes: 40
     defaults:
       run:
         shell: pwsh
@@ -50,7 +50,7 @@ jobs:
 
       - name: Download the published installer
         run: |
-          gh release download "${{ inputs.tag || 'na-connect-latest' }}" --repo $env:REPO --pattern 'NA-Connect-*.exe' --dir dl
+          gh release download "${{ inputs.tag || 'na-connect-latest' }}" --repo $env:REPO --pattern 'NA-Connect-*' --dir dl
           Get-ChildItem dl | Format-Table Name, Length
           Get-FileHash dl\*.exe -Algorithm SHA256 | Format-List Hash
           [System.Environment]::OSVersion.VersionString
@@ -83,7 +83,7 @@ jobs:
             finally { $ws.Dispose() }
           }
 
-      - name: One file - double-click opens the setup screen (install or run without install)
+      - name: Setup.exe - double-click opens the setup screen (install or run without install)
         continue-on-error: true
         run: |
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -95,26 +95,31 @@ jobs:
             $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
             $g.Dispose(); $bmp.Dispose()
           }
-          $exe = (Get-ChildItem dl -Filter 'NA-Connect-*.exe' | Select-Object -First 1)
-          $mb = [math]::Round($exe.Length / 1MB, 2)
-          $line = "INFO  size of the single exe: $($exe.Length) bytes ($mb MB)"
-          Write-Host $line; Add-Content out\summary.txt $line
-          $line = "$(if ($exe.Name -notmatch 'install|portable') {'PASS'} else {'FAIL'})  file name has no install/portable suffix  ($($exe.Name))"
-          Write-Host $line; Add-Content out\summary.txt $line
+          function Result($ok, $text) {
+            $line = "$(if ($ok) {'PASS'} else {'FAIL'})  $text"
+            Write-Host $line; Add-Content out\summary.txt $line
+          }
+          function Stop-App { Get-Process -Name "$env:APP*" -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3 }
+          function Wait-Online($cfg, $seconds) {
+            for ($i = 0; $i -lt $seconds; $i += 3) {
+              if ((Test-Path $cfg) -and (Get-ChildItem $cfg -Filter *.toml -ErrorAction SilentlyContinue | Select-String -Pattern 'key_confirmed\s*=\s*true' -Quiet)) { return $i }
+              Start-Sleep 3
+            }
+            return -1
+          }
+          Get-ChildItem dl | ForEach-Object { $l = "INFO  $($_.Name): $($_.Length) bytes ($([math]::Round($_.Length / 1MB, 2)) MB)"; Write-Host $l; Add-Content out\summary.txt $l }
+          $exe = Get-ChildItem dl -Filter 'NA-Connect-*-Setup.exe' | Select-Object -First 1
+          Result ($null -ne $exe) "Setup.exe is published"
           Start-Process -FilePath $exe.FullName
           Start-Sleep 45
-          $app = Get-CimInstance Win32_Process | Where-Object { $_.Name -eq "$env:APP.exe" }
-          $app | Select-Object ProcessId, CommandLine | Format-List
-          $setup = $app | Where-Object { $_.CommandLine -match '--install' }
-          $line = "$(if ($setup) {'PASS'} else {'FAIL'})  double-click starts the setup screen (--install)"
-          Write-Host $line; Add-Content out\summary.txt $line
-          $line = "$(if (-not (Test-Path "C:\Program Files\$env:APP")) {'PASS'} else {'FAIL'})  nothing is installed before the user chooses"
-          Write-Host $line; Add-Content out\summary.txt $line
+          $procs = Get-CimInstance Win32_Process | Where-Object { $_.Name -eq "$env:APP.exe" }
+          $procs | Select-Object ProcessId, CommandLine | Format-List
+          Result ($procs | Where-Object { $_.CommandLine -match '--install' }) "double-click starts the setup screen (--install)"
+          Result (-not (Test-Path "C:\Program Files\$env:APP")) "nothing is installed before the user chooses"
           Shot 'out\setup-screen.png'
-          Get-Process -Name "$env:APP*" -ErrorAction SilentlyContinue | Stop-Process -Force
-          Start-Sleep 3
+          Stop-App
 
-      - name: One file - run without install (portable) and get online
+      - name: Portable.exe - runs at once, installs nothing, gets online
         continue-on-error: true
         run: |
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -126,29 +131,208 @@ jobs:
             $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
             $g.Dispose(); $bmp.Dispose()
           }
-          $exe = (Get-ChildItem dl -Filter 'NA-Connect-*.exe' | Select-Object -First 1)
-          # "Run without install" re-launches the program with --noinstall; the packer accepts the same argument.
-          Start-Process -FilePath $exe.FullName -ArgumentList '--noinstall'
-          $online = $false
-          for ($i = 0; $i -lt 40; $i++) {
-            Start-Sleep 3
-            $cfg = "$env:APPDATA\$env:APP\config"
-            if ((Test-Path $cfg) -and (Get-ChildItem $cfg -Filter *.toml -ErrorAction SilentlyContinue | Select-String -Pattern 'key_confirmed\s*=\s*true' -Quiet)) { $online = $true; break }
+          function Result($ok, $text) {
+            $line = "$(if ($ok) {'PASS'} else {'FAIL'})  $text"
+            Write-Host $line; Add-Content out\summary.txt $line
           }
-          $line = "$(if ($online) {'PASS'} else {'FAIL'})  portable run registers with the server (key_confirmed = true)  waited $($i * 3)s"
-          Write-Host $line; Add-Content out\summary.txt $line
-          $run = Get-Process -Name $env:APP -ErrorAction SilentlyContinue
-          $line = "$(if ($run) {'PASS'} else {'FAIL'})  portable program window process is running"
-          Write-Host $line; Add-Content out\summary.txt $line
-          $line = "$(if (-not (Get-Service -Name $env:APP -ErrorAction SilentlyContinue) -and -not (Test-Path "C:\Program Files\$env:APP")) {'PASS'} else {'FAIL'})  portable run installed nothing (no service, no Program Files folder)"
-          Write-Host $line; Add-Content out\summary.txt $line
+          function Stop-App { Get-Process -Name "$env:APP*" -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3 }
+          function Wait-Online($cfg, $seconds) {
+            for ($i = 0; $i -lt $seconds; $i += 3) {
+              if ((Test-Path $cfg) -and (Get-ChildItem $cfg -Filter *.toml -ErrorAction SilentlyContinue | Select-String -Pattern 'key_confirmed\s*=\s*true' -Quiet)) { return $i }
+              Start-Sleep 3
+            }
+            return -1
+          }
+          Remove-Item "$env:APPDATA\$env:APP\config" -Recurse -Force -ErrorAction SilentlyContinue
+          $exe = Get-ChildItem dl -Filter 'NA-Connect-*-Portable.exe' | Select-Object -First 1
+          Result ($null -ne $exe) "Portable.exe is published"
+          Start-Process -FilePath $exe.FullName
+          $t = Wait-Online "$env:APPDATA\$env:APP\config" 120
+          Result ($t -ge 0) "portable registers with the server (key_confirmed = true)  after $t s"
+          $procs = Get-CimInstance Win32_Process | Where-Object { $_.Name -eq "$env:APP.exe" }
+          $procs | Select-Object ProcessId, CommandLine | Format-List
+          Result (-not ($procs | Where-Object { $_.CommandLine -match '--install' })) "portable does not open the setup screen"
+          Result ($procs) "portable program is running"
+          Result (-not (Get-Service -Name $env:APP -ErrorAction SilentlyContinue) -and -not (Test-Path "C:\Program Files\$env:APP")) "portable installed nothing (no service, no Program Files folder)"
           Shot 'out\portable.png'
-          Get-Process -Name "$env:APP*" -ErrorAction SilentlyContinue | Stop-Process -Force
-          Start-Sleep 3
+          Stop-App
+
+      - name: Ready.zip - extract, all files intact, runs and gets online
+        continue-on-error: true
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          function Shot($path) {
+            $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size)
+            $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+            $g.Dispose(); $bmp.Dispose()
+          }
+          function Result($ok, $text) {
+            $line = "$(if ($ok) {'PASS'} else {'FAIL'})  $text"
+            Write-Host $line; Add-Content out\summary.txt $line
+          }
+          function Stop-App { Get-Process -Name "$env:APP*" -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3 }
+          function Wait-Online($cfg, $seconds) {
+            for ($i = 0; $i -lt $seconds; $i += 3) {
+              if ((Test-Path $cfg) -and (Get-ChildItem $cfg -Filter *.toml -ErrorAction SilentlyContinue | Select-String -Pattern 'key_confirmed\s*=\s*true' -Quiet)) { return $i }
+              Start-Sleep 3
+            }
+            return -1
+          }
+          Remove-Item "$env:APPDATA\$env:APP\config" -Recurse -Force -ErrorAction SilentlyContinue
+          $zip = Get-ChildItem dl -Filter 'NA-Connect-*-Ready.zip' | Select-Object -First 1
+          Result ($null -ne $zip) "Ready.zip is published"
+          Expand-Archive $zip.FullName -DestinationPath C:\na-ready -Force
+          $dir = 'C:\na-ready\NA-Connect'
+          Result (Test-Path "$dir\README.txt") "README.txt is in the folder"
+          $bad = 0; $n = 0
+          foreach ($line in Get-Content "$dir\files-sha256.txt") {
+            if ($line -notmatch '^([0-9a-f]{64})\s+\*?(.+)$') { continue }
+            $n++
+            $f = Join-Path $dir ($matches[2].Trim() -replace '/', '\')
+            if (-not (Test-Path $f) -or (Get-FileHash $f -Algorithm SHA256).Hash.ToLower() -ne $matches[1]) { $bad++; "bad: $f" }
+          }
+          Result ($n -gt 50 -and $bad -eq 0) "every file in the zip matches files-sha256.txt  ($n files, $bad bad)"
+          Start-Process -FilePath "$dir\NA-Connect.exe"
+          $t = Wait-Online "$env:APPDATA\$env:APP\config" 120
+          Result ($t -ge 0) "ready folder registers with the server (key_confirmed = true)  after $t s"
+          Start-Sleep 20
+          Result (Get-Process -Name $env:APP -ErrorAction SilentlyContinue) "ready folder program is still running"
+          Shot 'out\ready-zip.png'
+          Stop-App
+
+      - name: A missing core file gives a clear message instead of a silent exit
+        continue-on-error: true
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          function Shot($path) {
+            $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size)
+            $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+            $g.Dispose(); $bmp.Dispose()
+          }
+          function Result($ok, $text) {
+            $line = "$(if ($ok) {'PASS'} else {'FAIL'})  $text"
+            Write-Host $line; Add-Content out\summary.txt $line
+          }
+          function Stop-App { Get-Process -Name "$env:APP*" -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3 }
+          function Wait-Online($cfg, $seconds) {
+            for ($i = 0; $i -lt $seconds; $i += 3) {
+              if ((Test-Path $cfg) -and (Get-ChildItem $cfg -Filter *.toml -ErrorAction SilentlyContinue | Select-String -Pattern 'key_confirmed\s*=\s*true' -Quiet)) { return $i }
+              Start-Sleep 3
+            }
+            return -1
+          }
+          Copy-Item C:\na-ready\NA-Connect C:\na-broken -Recurse -Force
+          Remove-Item C:\na-broken\librustdesk.dll -Force
+          $p = Start-Process -FilePath C:\na-broken\NA-Connect.exe -PassThru
+          Start-Sleep 10
+          $p.Refresh()
+          "alive=$(-not $p.HasExited) title='$($p.MainWindowTitle)'"
+          Result ((-not $p.HasExited) -and $p.MainWindowTitle -eq 'NA Connect') "message box 'NA Connect' is shown when librustdesk.dll is missing"
+          Shot 'out\missing-dll-message.png'
+          Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+          Remove-Item C:\na-broken -Recurse -Force -ErrorAction SilentlyContinue
+
+      - name: Setup.exe - click "Accept and install" like a person, then the program must stay open
+        continue-on-error: true
+        shell: powershell
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          function Shot($path) {
+            $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size)
+            $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+            $g.Dispose(); $bmp.Dispose()
+          }
+          function Result($ok, $text) {
+            $line = "$(if ($ok) {'PASS'} else {'FAIL'})  $text"
+            Write-Host $line; Add-Content out\summary.txt $line
+          }
+          function Stop-App { Get-Process -Name "$env:APP*" -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3 }
+          function Wait-Online($cfg, $seconds) {
+            for ($i = 0; $i -lt $seconds; $i += 3) {
+              if ((Test-Path $cfg) -and (Get-ChildItem $cfg -Filter *.toml -ErrorAction SilentlyContinue | Select-String -Pattern 'key_confirmed\s*=\s*true' -Quiet)) { return $i }
+              Start-Sleep 3
+            }
+            return -1
+          }
+          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+          Add-Type @"
+          using System; using System.Runtime.InteropServices;
+          public static class W {
+            [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
+            [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+            [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+            [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+            [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, IntPtr e);
+          }
+          "@
+          Remove-Item "$env:APPDATA\$env:APP\config" -Recurse -Force -ErrorAction SilentlyContinue
+          $exe = Get-ChildItem dl -Filter 'NA-Connect-*-Setup.exe' | Select-Object -First 1
+          Start-Process -FilePath $exe.FullName
+          $win = $null
+          for ($i = 0; $i -lt 30 -and -not $win; $i++) {
+            Start-Sleep 3
+            $win = Get-Process -Name $env:APP -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+          }
+          Result ($null -ne $win) "setup window found"
+          Start-Sleep 5
+          $h = $win.MainWindowHandle
+          [void][W]::SetForegroundWindow($h)
+          Shot 'out\gui-install-0-before-click.png'
+          $clicked = 'none'
+          try {
+            $root = [System.Windows.Automation.AutomationElement]::FromHandle($h)
+            $cond = New-Object System.Windows.Automation.PropertyCondition ([System.Windows.Automation.AutomationElement]::NameProperty), 'Accept and install'
+            $btn = $null
+            for ($i = 0; $i -lt 5 -and -not $btn; $i++) { $btn = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond); if (-not $btn) { Start-Sleep 2 } }
+            if ($btn) { $btn.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); $clicked = 'UI Automation' }
+          } catch { "UI Automation did not work: $($_.Exception.Message)" }
+          if ($clicked -eq 'none') {
+            # Position of the button inside the setup window, measured on an earlier screenshot.
+            $r = New-Object W+RECT
+            [void][W]::GetWindowRect($h, [ref]$r)
+            $x = [int]($r.L + ($r.R - $r.L) * 0.612); $y = [int]($r.T + ($r.B - $r.T) * 0.789)
+            "window $($r.L),$($r.T)-$($r.R),$($r.B)  click at $x,$y"
+            [void][W]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 300
+            [W]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 120; [W]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
+            $clicked = 'mouse'
+          }
+          "clicked with: $clicked"
+          $done = $false
+          for ($i = 0; $i -lt 60 -and -not $done; $i++) {
+            Start-Sleep 3
+            $svc = Get-Service -Name $env:APP -ErrorAction SilentlyContinue
+            $done = (Test-Path "C:\Program Files\$env:APP\$env:APP.exe") -and $svc -and $svc.Status -eq 'Running'
+          }
+          Result $done "installed by clicking the button ($clicked): Program Files + running service"
+          Start-Sleep 30
+          function Main-Window {
+            Get-CimInstance Win32_Process | Where-Object { $_.Name -eq "$env:APP.exe" -and $_.ExecutablePath -like 'C:\Program Files\*' -and $_.CommandLine -notmatch '--' }
+          }
+          (Get-CimInstance Win32_Process | Where-Object { $_.Name -eq "$env:APP.exe" }) | Select-Object ProcessId, CommandLine | Format-List
+          $m1 = Main-Window
+          Result ($null -ne $m1) "the program window opened by itself after installing"
+          Shot 'out\gui-install-1-after-30s.png'
+          Start-Sleep 90
+          $m2 = Main-Window
+          Result ($m1 -and $m2 -and ($m2 | Where-Object { $_.ProcessId -eq ($m1 | Select-Object -First 1).ProcessId })) "the same program window is still open 2 minutes later (it does not close by itself)"
+          Shot 'out\gui-install-2-after-2min.png'
+          Start-Process -FilePath "C:\Program Files\$env:APP\$env:APP.exe"
+          Start-Sleep 25
+          Result (Main-Window) "opening it again from Program Files works"
+          Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Id = 1000, 1002 } -MaxEvents 20 -ErrorAction SilentlyContinue | Where-Object { $_.Message -match 'NA-Connect' } | ForEach-Object { "CRASH EVENT: $($_.TimeCreated) $($_.Message)" }
 
       - name: Install (silent = same code as the Install button)
         run: |
-          $exe = (Get-ChildItem dl -Filter 'NA-Connect-*.exe' | Select-Object -First 1).FullName
+          $exe = (Get-ChildItem dl -Filter 'NA-Connect-*-Setup.exe' | Select-Object -First 1).FullName
           "Running: $exe --silent-install"
           $p = Start-Process -FilePath $exe -ArgumentList '--silent-install' -PassThru
           $deadline = (Get-Date).AddMinutes(4)
@@ -250,13 +434,13 @@ jobs:
             Add-Content out\summary.txt $line
           }
 
-      - name: Run the user network check script (Windows PowerShell 5.1)
+      - name: Run the installed check script (Windows PowerShell 5.1)
         continue-on-error: true
         shell: powershell
         run: |
-          & "$env:GITHUB_WORKSPACE\tools\windows\NA-Connect-Check-Network.ps1"
-          $r = Join-Path ([Environment]::GetFolderPath('Desktop')) 'NA-Connect-network-report.txt'
-          if (Test-Path $r) { Copy-Item $r out\network-report.txt; "report copied" } else { "no report file" }
+          & "C:\Program Files\NA-Connect\NA-Connect-Check.ps1"
+          $r = Join-Path ([Environment]::GetFolderPath('Desktop')) 'NA-Connect-report.txt'
+          if (Test-Path $r) { Copy-Item $r out\check-report.txt; "report copied" } else { "no report file" }
 
       - name: Open the window and take a screenshot
         continue-on-error: true

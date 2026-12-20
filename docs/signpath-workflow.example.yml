@@ -15,7 +15,7 @@
         uses: actions/upload-artifact@v7
         with:
           name: unsigned-exe
-          path: ./SignOutput/NA-Connect-${{ env.VERSION }}-${{ matrix.job.arch }}.exe
+          path: ./SignOutput/NA-Connect-${{ env.VERSION }}-${{ matrix.job.arch }}-*.exe
 
       - name: Ask SignPath to sign it (an approver confirms the request by hand)
         uses: signpath/github-action-submit-signing-request@v3

@@ -10,6 +10,7 @@ import 'package:flutter_hbb/common/widgets/audio_input.dart';
 import 'package:flutter_hbb/common/widgets/setting_widgets.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_home_page.dart';
+import 'package:flutter_hbb/desktop/widgets/na_slogan.dart';
 import 'package:flutter_hbb/common/widgets/keyboard_shortcuts/page_body.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_keyboard_shortcuts_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
@@ -2739,7 +2740,9 @@ class _AboutState extends State<_About> {
                                 color: Colors.white,
                                 fontWeight: FontWeight.w700,
                                 fontSize: 15),
-                          ).marginOnly(bottom: 8),
+                          ).marginOnly(bottom: 6),
+                          const NaSlogan(color: Colors.white, fontSize: 15)
+                              .marginOnly(bottom: 8),
                           Text(
                             'Copyright © ${DateTime.now().toString().substring(0, 4)} Purslane Tech Pte. Ltd.\n$license',
                             style: const TextStyle(color: Colors.white),

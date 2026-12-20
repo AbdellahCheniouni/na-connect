@@ -160,6 +160,6 @@ mod tests {
         assert!(is_code_file("./data/app.so"));
         assert!(!is_code_file("./data/icudtl.dat"));
         assert!(!is_code_file("./data/flutter_assets/assets/scam.png"));
-        assert!(!is_code_file("./NA-Connect-Check-Network.ps1"));
+        assert!(!is_code_file("./NA-Connect-Check.ps1"));
     }
 }

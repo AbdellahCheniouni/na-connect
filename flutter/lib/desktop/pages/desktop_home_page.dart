@@ -12,6 +12,7 @@ import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/pages/connection_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_setting_page.dart';
 import 'package:flutter_hbb/desktop/pages/desktop_tab_page.dart';
+import 'package:flutter_hbb/desktop/widgets/na_slogan.dart';
 import 'package:flutter_hbb/desktop/widgets/update_progress.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/models/server_model.dart';
@@ -104,6 +105,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     }
 
     return Column(children: [
+      const NaSlogan().marginOnly(bottom: 4),
       Text(
         translate('designed-by-{$kNaDesigner}'),
         style: TextStyle(fontSize: 10, color: textColor?.withOpacity(0.6)),

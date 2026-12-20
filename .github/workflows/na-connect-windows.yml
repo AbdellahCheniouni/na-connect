@@ -2,9 +2,10 @@ name: NA Connect - Windows build
 
 # Builds the NA Connect Windows x64 program from this repository.
 # Run it from the Actions tab: "NA Connect - Windows build" > "Run workflow".
-# Result: one file, NA-Connect-<version>-x86_64.exe. Double-clicked it opens a screen with
-# "Accept and Install" and "Run without install" (portable). It is attached to a GitHub
-# Release and to the run as a downloadable artifact.
+# Result, attached to a GitHub Release and to the run as a downloadable artifact:
+#   NA-Connect-<version>-x86_64-Setup.exe     setup screen: "Accept and Install" or "Run without install"
+#   NA-Connect-<version>-x86_64-Portable.exe  runs at once, installs nothing (same file, other name)
+#   NA-Connect-<version>-x86_64-Ready.zip     the program folder, ready to run: unzip, start NA-Connect.exe
 
 on:
   workflow_dispatch:
@@ -378,27 +379,42 @@ jobs:
           # creates shortcuts, the service and the startup entry for NA-Connect.exe, so the main
           # program must already carry that name inside the package.
           mv ../../rustdesk/rustdesk.exe ../../rustdesk/NA-Connect.exe
-          # Helper that tells a user why the program cannot reach the server (DNS, blocked port,
-          # proxy, antivirus). It is installed next to the program.
-          cp ../../tools/windows/NA-Connect-Check-Network.ps1 ../../tools/windows/NA-Connect-Check-Network.bat ../../rustdesk/
+          # Helper that tells a user why the program closes or cannot reach the server (files
+          # removed by an antivirus, crashes, DNS, blocked port, proxy). Installed next to the program.
+          cp ../../tools/windows/NA-Connect-Check.ps1 ../../tools/windows/NA-Connect-Check.bat ../../rustdesk/
+          # List of every file with its SHA-256, so the check can tell which file went missing.
+          ( cd ../../rustdesk && find . -type f ! -name files-sha256.txt -print0 | sort -z | xargs -0 sha256sum | sed -E 's#^([0-9a-f]{64}) [ *]\./#\1  #' > files-sha256.txt && head -3 files-sha256.txt && wc -l files-sha256.txt )
           python3 ./generate.py -f ../../rustdesk/ -o . -e ../../rustdesk/NA-Connect.exe
           popd
           mkdir -p ./SignOutput
-          # One file for both uses: with no arguments the packer opens the setup screen, which
-          # offers "Accept and Install" and "Run without install" (portable).
-          mv ./target/release/rustdesk-portable-packer.exe ./SignOutput/NA-Connect-${{ env.VERSION }}-${{ matrix.job.arch }}.exe
+          BASE=./SignOutput/NA-Connect-${{ env.VERSION }}-${{ matrix.job.arch }}
+          # With no arguments the packer opens the setup screen ("Accept and Install" or
+          # "Run without install"); when its file name contains "portable" it runs the program at once.
+          mv ./target/release/rustdesk-portable-packer.exe "$BASE-Setup.exe"
+          cp "$BASE-Setup.exe" "$BASE-Portable.exe"
+          # Ready-to-run folder: the same files the installer puts in Program Files.
+          mkdir -p ./ready && cp -r ./rustdesk ./ready/NA-Connect
+          cp ./tools/windows/README-ready.txt ./ready/NA-Connect/README.txt
+          ( cd ./ready && 7z a -tzip -mx=9 -mfb=258 -mpass=15 "../$BASE-Ready.zip" NA-Connect > /dev/null )
+          ls -l ./SignOutput
 
       - name: Checksums (SHA-256) so a download can be verified
         shell: bash
         if: env.UPLOAD_ARTIFACT == 'true'
         run: |
           cd SignOutput
-          sha256sum NA-Connect-*.exe > SHA256SUMS.txt
+          sha256sum NA-Connect-*.exe NA-Connect-*.zip > SHA256SUMS.txt
           cat SHA256SUMS.txt
           {
             echo "NA Connect ${{ env.VERSION }} for Windows 64-bit (Windows 7 SP1 - 11)."
             echo
-            echo "**One file.** Double-click it, then choose **Accept and Install** (stays on the computer) or **Run without install** (portable, leaves nothing behind)."
+            echo "| File | What it is |"
+            echo "|---|---|"
+            echo "| \`-Setup.exe\` | Double-click, then **Accept and Install** (stays on the computer) or **Run without install** |"
+            echo "| \`-Portable.exe\` | Runs at once, installs nothing |"
+            echo "| \`-Ready.zip\` | The program folder, ready to run: extract it and start \`NA-Connect.exe\` |"
+            echo
+            echo "If the program closes by itself, run \`NA-Connect-Check.bat\` (in the program folder) and send the report."
             echo
             echo "### Verify your download (SHA-256)"
             echo '```'
@@ -422,7 +438,7 @@ jobs:
         run: |
           for n in $(gh release view "$TAG_NAME" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null || true); do
             case "$n" in
-              NA-Connect-*.exe|SHA256SUMS.txt)
+              NA-Connect-*.exe|NA-Connect-*.zip|SHA256SUMS.txt)
                 echo "removing old asset $n"
                 gh release delete-asset "$TAG_NAME" "$n" --repo "$GITHUB_REPOSITORY" --yes || true ;;
             esac
@@ -433,7 +449,7 @@ jobs:
         continue-on-error: true
         uses: actions/attest-build-provenance@v3
         with:
-          subject-path: ./SignOutput/NA-Connect-*.exe
+          subject-path: ./SignOutput/NA-Connect-*
 
       - name: Publish Release
         uses: softprops/action-gh-release@de2c0eb89ae2a093876385947365aca7b0e5f844 # v1
@@ -444,6 +460,7 @@ jobs:
           body_path: ./SignOutput/RELEASE_NOTES.md
           files: |
             ./SignOutput/NA-Connect-*.exe
+            ./SignOutput/NA-Connect-*.zip
             ./SignOutput/SHA256SUMS.txt
 
       - name: Upload NA Connect exe as workflow artifact
@@ -451,5 +468,7 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: NA-Connect-windows-x64
-          path: ./SignOutput/NA-Connect-*.exe
+          path: |
+            ./SignOutput/NA-Connect-*.exe
+            ./SignOutput/NA-Connect-*.zip
           if-no-files-found: error
